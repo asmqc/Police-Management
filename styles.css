@@ -3459,6 +3459,8 @@ html[data-style="nuit"] .hr-rapide { background: #0D0202; box-shadow: 0 0 0 100v
 .hb-quarts { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .hb-quarts li { display: grid; grid-template-columns: 7.5em 2.2em 1fr; align-items: center; gap: 8px; font-size: .88rem; }
 .hb-quarts .chip { min-width: 0; padding: 3px 0; text-align: center; border-radius: 6px; font-size: .8rem; }
+.hb-quarts .hb-lu { grid-column: 2 / -1; margin-top: -2px; color: #b26a00; font-size: .76rem; }
+html[data-theme="dark"] .hb-quarts .hb-lu, html[data-style="nuit"] .hb-quarts .hb-lu { color: #f0b252; }
 .hb-action { margin: 0; font-weight: 700; font-size: .88rem; color: #0f766e; }
 .hb-notif { margin: 0; font-size: .8rem; color: var(--fg-doux); font-style: italic; }
 .hb-alerte { padding: 9px 12px; border-radius: 10px; background: color-mix(in srgb, #dc2626 10%, var(--surface)); font-size: .85rem; margin: 0; }
