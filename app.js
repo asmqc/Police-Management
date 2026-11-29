@@ -7840,9 +7840,9 @@ Format :
   }
 
   // Prépare la photo : bonne orientation, réduite à 2200 px (assez pour lire, plus léger)
-  async function preparerPhoto(fichier) {
+  async function preparerPhoto(fichier, max = 2200) {
     const bmp = await createImageBitmap(fichier);
-    const k = Math.min(1, 2200 / Math.max(bmp.width, bmp.height));
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas");
     c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
     c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
@@ -9935,7 +9935,7 @@ Format :
       <td><input type="checkbox" class="pq-ts" ${q.ts ? "checked" : ""} aria-label="Temps supplémentaire offert"></td>
       <td><input type="number" class="pq-places" min="1" max="20" value="${q.places || 1}" ${q.ts ? "" : "disabled"}></td>
       <td><button type="button" class="btn-icone pq-suppr" aria-label="Retirer ce quart">✕</button></td>`;
-    if (q.auto) tr.classList.add("ct-auto-ligne");
+    if (q.auto) { tr.classList.add("ct-auto-ligne"); tr.dataset.lu = q.matricule || ""; }
     return tr;
   }
   function majComptePub() { const n = $$("#pub-table tbody tr").length; $("#pub-compte").textContent = `${n} quart${n > 1 ? "s" : ""}`; }
@@ -9979,11 +9979,21 @@ Format :
     const membres = await membresBeta();
     const parMat = new Map(membres.filter((m) => m.matricule).map((m) => [normMat(m.matricule), m]));
     const agents = new Map(), inconnus = new Map();
+    // matricule mal lu sur la photo (un chiffre de différence, ou un chiffre manquant) : rattaché à l'unique membre proche, à vérifier
+    const proche = (lu) => {
+      const l = normMat(lu), c = [...parMat.entries()].filter(([k]) => {
+        if (k.length === l.length) { let e = 0; for (let i = 0; i < k.length; i++) if (k[i] !== l[i]) e++; return e === 1; }
+        if (k.length === l.length + 1) { for (let i = 0; i < k.length; i++) if (k.slice(0, i) + k.slice(i + 1) === l) return true; }
+        return false;
+      });
+      return c.length === 1 ? c[0][1] : null;
+    };
     for (const q of quarts.filter((x) => !x.ts && x.matricule)) {
-      const m = parMat.get(normMat(q.matricule));
+      let m = parMat.get(normMat(q.matricule)), approx = false;
+      if (!m && q.auto && (m = proche(q.matricule))) approx = true;
       if (!m) { inconnus.set(q.matricule, (inconnus.get(q.matricule) || 0) + 1); continue; }
       if (!agents.has(m.id)) agents.set(m.id, { id: m.id, nom: nomAgent(m), matricule: m.matricule, rotation: m.rotation, quarts: [] });
-      agents.get(m.id).quarts.push({ jour: q.jour, code: q.code, debut: q.debut, fin: q.fin });
+      agents.get(m.id).quarts.push({ jour: q.jour, code: q.code, debut: q.debut, fin: q.fin, ...(approx ? { lu: q.matricule } : {}) });
     }
     hb.plan = { debut, fin, lu_le: new Date().toISOString(), agents: [...agents.values()].sort((a, b) => a.nom.localeCompare(b.nom)), inconnus: [...inconnus.entries()], quarts: quarts.filter((x) => !x.ts) };
     hb.ts = quarts.filter((x) => x.ts).map((q, i) => ({ id: `ts${i}-${q.jour}`, jour: q.jour, debut: q.debut, fin: q.fin, code: q.code || "X", places: Math.max(1, +q.places || 1), inscrits: [] }));
@@ -10038,10 +10048,10 @@ Format :
     $("#hb-resultat").innerHTML = !p ? `<p class="vide">Aucun horaire lu. Touchez « Lire un horaire en photo ».</p>` : `
       <h3 class="intertitre">Horaire du ${esc(jourCourt(p.debut))} au ${esc(jourCourt(p.fin))}</h3>
       <p class="aide">${p.agents.length} patrouilleur${p.agents.length > 1 ? "s" : ""} trouvé${p.agents.length > 1 ? "s" : ""} dans votre poste${hb.ts.length ? ` · ${hb.ts.length} TS offert${hb.ts.length > 1 ? "s" : ""} (onglet Temps supplémentaire)` : ""}.</p>
-      ${p.inconnus.length ? `<div class="hb-alerte">Aucun membre de votre poste pour ${p.inconnus.map(([m, n]) => `le matricule <b>${esc(m)}</b> (${n} quart${n > 1 ? "s" : ""})`).join(", ")}. Vérifiez la lecture ou ajoutez ce matricule dans le compte de l'agent.</div>` : ""}
+      ${p.inconnus.length ? `<div class="hb-alerte">${p.inconnus.length === 1 ? "Ce matricule lu ne correspond" : `Ces ${p.inconnus.length} matricules lus ne correspondent`} à aucun membre de votre poste : ${p.inconnus.map(([m]) => `<b>${esc(m)}</b>`).join(", ")}. Agent pas encore inscrit dans l'app, matricule absent de son compte, ou chiffre mal lu : vérifiez.</div>` : ""}
       ${p.agents.map((a) => `<article class="panneau hb-agent">
         <div class="hb-agent-tete"><b>${esc(a.nom)}</b><small>Matricule ${esc(a.matricule)}</small></div>
-        <ul class="hb-quarts">${a.quarts.sort((x, y) => (x.jour + (x.debut || "")).localeCompare(y.jour + (y.debut || ""))).map((q) => `<li><span>${esc(jourCourt(q.jour))}</span><b class="chip q q-${esc(q.code)}">${esc(q.code)}</b><span>${esc(heuresTxt(q))}</span></li>`).join("")}</ul>
+        <ul class="hb-quarts">${a.quarts.sort((x, y) => (x.jour + (x.debut || "")).localeCompare(y.jour + (y.debut || ""))).map((q) => `<li><span>${esc(jourCourt(q.jour))}</span><b class="chip q q-${esc(q.code)}">${esc(q.code)}</b><span>${esc(heuresTxt(q))}</span>${q.lu ? `<small class="hb-lu">lu « ${esc(q.lu)} » : à vérifier</small>` : ""}</li>`).join("")}</ul>
         <p class="hb-action">✓ Serait ajouté à son horaire (${a.quarts.length} quart${a.quarts.length > 1 ? "s" : ""}${a.rotation ? ", ces journées remplacent sa rotation" : ""}).</p>
         <p class="hb-notif">Notification : « Votre horaire du ${esc(jourCourt(p.debut))} au ${esc(jourCourt(p.fin))} est maintenant dans Police Management. »</p>
       </article>`).join("")}`;
@@ -10111,6 +10121,7 @@ Format :
     const quarts = [];
     for (const tr of $$("#pub-table tbody tr")) {
       const q = { jour: $(".pq-jour", tr).value, debut: $(".pq-debut", tr).value, fin: $(".pq-fin", tr).value, code: $(".pq-code", tr).value.trim().toUpperCase(), matricule: $(".pq-mat", tr).value.trim(), ts: $(".pq-ts", tr).checked, places: +$(".pq-places", tr).value || 1 };
+      if (tr.dataset.lu && tr.dataset.lu === q.matricule) q.auto = true; // lu sur la photo, pas retouché
       if (!q.jour) return toast("Chaque quart doit avoir une date.");
       if (q.jour < debut || q.jour > fin) return toast(`Le quart du ${q.jour} est hors de la période.`);
       if (!/^[A-Z]{1,3}$/.test(q.code)) return toast(`Code invalide pour le quart du ${q.jour}.`);
@@ -10121,7 +10132,7 @@ Format :
     if (!quarts.length) return toast("Ajoutez au moins un quart.");
     if (pubBeta) { $("#pub-voile").hidden = true; return betaAssigner(quarts, debut, fin); } // bêta : simulation seulement
     $("#pub-ok").disabled = true;
-    const { error } = await sb.rpc("horaire_poste_publier", { p_debut: debut, p_fin: fin, p_titre: $("#pub-titre").value, p_quarts: quarts });
+    const { error } = await sb.rpc("horaire_poste_publier", { p_debut: debut, p_fin: fin, p_titre: $("#pub-titre").value, p_quarts: quarts.map(({ auto, ...q }) => q) });
     $("#pub-ok").disabled = false;
     if (error) return toast(traduireErreur(error));
     $("#pub-voile").hidden = true;
@@ -10212,6 +10223,367 @@ Format :
     const hauteur = ecarts.length ? ecarts[Math.floor(ecarts.length / 2)] : rangees[0].h * 3;
     return { colonnes, rangees, pas, hauteur };
   }
+  /* ---- Horaire de poste en tableau (photo) : lu case par case, sur l'appareil ----
+     1. photo redressée, fond coloré retiré (le texte reste noir sur blanc);
+     2. traits du tableau repérés : colonnes (jours) et lignes de texte dans chaque colonne;
+     3. chaque ligne de texte lue à part (plus fiable qu'une lecture de toute la page);
+     4. interprétation : dates en tête, relèves sous les en-têtes d'heures, matricules, TS. */
+  function grisNormalise(ctx, w, h, r) {
+    const d = ctx.getImageData(0, 0, w, h).data, g = new Uint8Array(w * h);
+    for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = (d[i] + d[i + 1] + d[i + 2]) / 3;
+    // fond = maximum local (papier blanc ou case colorée), séparable
+    const t = new Uint8Array(w * h), bg = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) { const o = y * w; for (let x = 0; x < w; x++) { let m = 0; for (let k = Math.max(0, x - r), e = Math.min(w - 1, x + r); k <= e; k++) if (g[o + k] > m) m = g[o + k]; t[o + x] = m; } }
+    for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) { let m = 0; for (let k = Math.max(0, y - r), e = Math.min(h - 1, y + r); k <= e; k++) if (t[k * w + x] > m) m = t[k * w + x]; bg[y * w + x] = m; }
+    const n = new Uint8Array(w * h); // 0 = encre, 255 = fond
+    for (let j = 0; j < n.length; j++) { const v = g[j] / Math.max(bg[j], 1); n[j] = Math.max(0, Math.min(255, ((v - 0.35) / 0.55) * 255)); }
+    return n;
+  }
+  function angleTableau(n, w, h, vertical) {
+    // inclinaison qui aligne le mieux les traits horizontaux (ou verticaux), de -5° à 5°
+    const f = 4, W = Math.floor(w / f), H = Math.floor(h / f);
+    const pts = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (n[(y * f) * w + x * f] < 140) pts.push(vertical ? y : x, vertical ? x : y);
+    const L = vertical ? H : W, M = vertical ? W : H;
+    let mieux = 0, score = -1;
+    for (let a = -5; a <= 5.001; a += 0.2) {
+      const tg = Math.tan((a * Math.PI) / 180), bins = new Float64Array(M * 2 + L * 2);
+      for (let i = 0; i < pts.length; i += 2) bins[Math.round(pts[i + 1] - pts[i] * tg) + L] += 1;
+      let s = 0; for (const b of bins) s += b * b;
+      if (s > score) { score = s; mieux = a; }
+    }
+    return mieux;
+  }
+  function decouperTableau(n, w, h) {
+    const enc = (j) => n[j] < 150;
+    // traits : longues suites d'encre horizontales et verticales
+    const LH = Math.max(40, Math.round(w * 0.03)), LV = Math.max(40, Math.round(h * 0.02));
+    const trait = new Uint8Array(w * h), colV = new Float64Array(w);
+    // trait = encre mince (fond à quelques points de part et d'autre), pas une zone noire; les croisements
+    // de traits et une légère inclinaison sont tolérés (petits trous permis)
+    const minceH = (x, y) => { const j = y * w + x; return enc(j) && (y < 7 || y >= h - 7 || !enc(j - 7 * w) || !enc(j + 7 * w)); };
+    const minceV = (x, y) => { const j = y * w + x; return enc(j) && (x < 7 || x >= w - 7 || !enc(j - 7) || !enc(j + 7)); };
+    const suites = (long, larg, test, L, marque) => {
+      for (let a = 0; a < larg; a++) {
+        let d = -1, trou = 0, pleins = 0;
+        for (let b = 0; b <= long; b++) {
+          const e = b < long && (test(a, b) || (a > 0 && test(a - 1, b)) || (a + 1 < larg && test(a + 1, b)));
+          // un vrai trait est presque continu (une trame grise ou des taches ne le sont pas)
+          if (e) { if (d < 0) { d = b; pleins = 0; } trou = 0; pleins++; } else if (d >= 0 && (++trou > 5 || b === long)) { const f = b - trou + 1; if (f - d >= L && pleins >= (f - d) * 0.85) marque(a, d, f); d = -1; trou = 0; }
+        }
+      }
+    };
+    suites(w, h, (y, x) => minceH(x, y), LH, (y, d, f) => { for (let k = d; k < f; k++) trait[y * w + k] = 1; });
+    // traits horizontaux penchés ou courbés (feuille pas à plat) : suivis pas à pas
+    { const vusH = new Uint8Array(w * h);
+      for (let x = 0; x < w; x += 3) for (let y = 1; y < h - 1; y++) {
+        if (vusH[y * w + x] || trait[y * w + x] || !minceH(x, y)) continue;
+        let cy = y, trou = 0, der = x, pleins = 0; const ys = [];
+        for (let cx = x; cx < w; cx++) {
+          const ok = minceH(cx, cy) ? cy : cy > 1 && minceH(cx, cy - 1) ? cy - 1 : cy < h - 2 && minceH(cx, cy + 1) ? cy + 1 : -1;
+          if (ok >= 0) { cy = ok; trou = 0; der = cx; pleins++; for (let k = -2; k <= 2; k++) if (cy + k >= 0 && cy + k < h) vusH[(cy + k) * w + cx] = 1; } else if (++trou > 6) break;
+          ys.push(cy);
+        }
+        // un trait est presque continu; le haut d'un mot écrit ne l'est pas
+        if (der - x >= LH && pleins >= (der - x + 1) * 0.9) for (let k = 0; k <= der - x; k++) for (let e = -1; e <= 1; e++) { const yy = ys[k] + e; if (yy >= 0 && yy < h) trait[yy * w + x + k] = 1; }
+      } }
+    // zone du tableau : le plus grand groupe de traits horizontaux (une autre feuille sur la photo est ignorée)
+    const parRang = new Float64Array(h); for (let y = 0; y < h; y++) { let c = 0; for (let x = 0; x < w; x++) c += trait[y * w + x]; parRang[y] = c; }
+    const lignesH = []; for (let y = 0; y < h; y++) { let c = 0; for (let k = Math.max(0, y - 6); k <= Math.min(h - 1, y + 6); k++) c += parRang[k]; if (c > w * 0.25) lignesH.push(y); }
+    let grp = [], mieux = [];
+    for (const y of lignesH) { if (grp.length && y - grp[grp.length - 1] > h * 0.06) grp = []; grp.push(y); if (grp.length && grp[grp.length - 1] - grp[0] > (mieux.length ? mieux[mieux.length - 1] - mieux[0] : -1)) mieux = [...grp]; }
+    const ty0 = mieux.length ? mieux[0] : 0, ty1 = mieux.length ? mieux[mieux.length - 1] : h;
+    // traits verticaux suivis pas à pas (un trait penché ou courbé reste un seul trait)
+    const vus = new Uint8Array(w * h), traits = [];
+    for (let y = 0; y < h; y++) for (let x = 1; x < w - 1; x++) {
+      if (vus[y * w + x] || !minceV(x, y)) continue;
+      let cx = x, trou = 0, der = y, pleins = 0; const xs = [];
+      for (let cy = y; cy < h; cy++) {
+        let ok = minceV(cx, cy) ? cx : cx > 1 && minceV(cx - 1, cy) ? cx - 1 : cx < w - 2 && minceV(cx + 1, cy) ? cx + 1 : -1;
+        if (ok >= 0) { cx = ok; trou = 0; der = cy; pleins++; for (let k = -2; k <= 2; k++) if (cx + k >= 0 && cx + k < w) vus[cy * w + cx + k] = 1; }
+        else if (++trou > 6) break;
+        xs.push(cx);
+      }
+      if (der - y >= LV && pleins >= (der - y + 1) * 0.85) { xs.length = der - y + 1; traits.push({ y0: y, y1: der, xs }); for (let k = 0; k < xs.length; k++) for (let e = -1; e <= 1; e++) { const xx = xs[k] + e; if (xx >= 0 && xx < w) trait[(y + k) * w + xx] = 1; } }
+    }
+    // colonnes, par tranches de hauteur
+    const nbT = Math.max(1, Math.min(8, Math.round((ty1 - ty0) / 220))), hT = (ty1 - ty0) / nbT;
+    const bandes = [], lignes = [], tranches = [];
+    for (let t = 0; t < nbT; t++) {
+      const y0 = Math.round(ty0 + t * hT), y1 = Math.round(ty0 + (t + 1) * hT), ym = (y0 + y1) / 2;
+      const cand = [];
+      for (const tr of traits) {
+        const o = Math.min(tr.y1, y1) - Math.max(tr.y0, y0); if (o < (y1 - y0) * 0.2) continue;
+        const k = Math.max(0, Math.min(tr.xs.length - 1, Math.round(Math.max(y0, Math.min(ym, tr.y1)) - tr.y0)));
+        cand.push({ x: tr.xs[k], o });
+      }
+      cand.sort((u, v) => u.x - v.x);
+      const grp = [];
+      for (const c of cand) { const g = grp[grp.length - 1]; if (g && c.x - g.x1 < 25) { g.o += c.o; g.sx += c.x * c.o; g.x1 = c.x; } else grp.push({ o: c.o, sx: c.x * c.o, x1: c.x }); }
+      tranches.push({ y0, y1, pics: grp.filter((g) => g.o >= (y1 - y0) * 0.6).map((g) => Math.round(g.sx / g.o)) });
+    }
+    // une limite de colonne se retrouve d'une tranche à l'autre; un trait isolé (écriture, tache) est ignoré
+    const pistes = [];
+    tranches.forEach((t, i) => { for (const x of t.pics) { const p = pistes.find((q) => q.der === i - 1 && Math.abs(q.x[i - 1] - x) < 40 && !(i in q.x)); if (p) { p.x[i] = x; p.der = i; } else pistes.push({ x: { [i]: x }, der: i }); } });
+    const bonnes = pistes.filter((p) => Object.keys(p.x).length >= Math.max(2, Math.ceil(nbT * 0.4)));
+    tranches.forEach((t, i) => {
+      const xs = bonnes.map((p) => { if (i in p.x) return p.x[i]; const ks = Object.keys(p.x).map(Number), av = ks.filter((k) => k < i), ap = ks.filter((k) => k > i);
+        if (av.length && ap.length) { const a0 = Math.max(...av), a1 = Math.min(...ap); return Math.round(p.x[a0] + ((p.x[a1] - p.x[a0]) * (i - a0)) / (a1 - a0)); }
+        return p.x[av.length ? Math.max(...av) : Math.min(...ap)]; }).sort((u, v) => u - v);
+      for (let k = 0; k + 1 < xs.length; k++) if (xs[k + 1] - xs[k] > 40) bandes.push([xs[k], xs[k + 1], t.y0, t.y1]);
+    });
+    // lignes de texte dans chaque case de colonne (une ligne appartient à la tranche qui contient son centre)
+    const bruts = [];
+    for (const [xa, xb, y0, y1] of bandes) {
+      const m = 8, x0 = xa + m, x1 = xb - m, ya = Math.max(0, y0 - 60), yb = Math.min(h, y1 + 60), prof = new Uint16Array(yb - ya + 1);
+      for (let y = ya; y < yb; y++) { let c = 0; for (let x = x0; x < x1; x++) { const j = y * w + x; if (enc(j) && !trait[j]) c++; } prof[y - ya] = c; }
+      const seuil = Math.max(2, (x1 - x0) * 0.012);
+      let d = -1, vide = 0;
+      for (let y = ya; y <= yb; y++) {
+        const p = y < yb && prof[y - ya] >= seuil;
+        if (p) { if (d < 0) d = y; vide = 0; } else if (d >= 0 && (++vide > 2 || y === yb)) {
+          const fin = y - vide + 1;
+          if (fin - d >= 7 && d > ya && y < yb) bruts.push({ d, fin, xa, xb, x0, x1, y0, y1, prof, ya, seuil });
+          d = -1; vide = 0;
+        }
+      }
+    }
+    // hauteur habituelle d'une ligne; un bloc plus haut (lignes collées par un pointillé ou un trait penché) est recoupé
+    const hs = bruts.map((r) => r.fin - r.d).sort((u, v) => u - v), med = hs[Math.floor(hs.length * 0.4)] || 20;
+    const morceaux = [];
+    const couper = (r, d, fin) => {
+      if (fin - d <= med * 1.7) { morceaux.push({ ...r, d, fin }); return; }
+      let mi = -1, mv = Infinity;
+      for (let y = Math.round(d + med * 0.7); y < fin - med * 0.7; y++) { const v = r.prof[y - r.ya]; if (v < mv) { mv = v; mi = y; } }
+      if (mi < 0) { morceaux.push({ ...r, d, fin }); return; }
+      let a2 = mi; while (a2 > d && r.prof[a2 - r.ya] < r.seuil * 2) a2--;
+      let b2 = mi; while (b2 < fin && r.prof[b2 - r.ya] < r.seuil * 2) b2++;
+      couper(r, d, Math.max(d + 1, a2 + 1)); couper(r, Math.min(fin - 1, b2), fin);
+    };
+    for (const r of bruts) couper(r, r.d, r.fin);
+    for (const r of morceaux) {
+      const hh = r.fin - r.d, centre = (r.d + r.fin) / 2;
+      if (hh < 7 || hh > med * 3 || centre < r.y0 || centre >= r.y1) continue;
+      let gx = r.x1, dx = r.x0; for (let yy = r.d; yy < r.fin; yy++) for (let x = r.x0; x < r.x1; x++) { const j = yy * w + x; if (enc(j) && !trait[j]) { if (x < gx) gx = x; if (x > dx) dx = x; } }
+      if (dx - gx >= 6) lignes.push({ x: gx, y: r.d, w: dx - gx + 1, h: hh, xa: r.xa, xb: r.xb });
+    }
+    return { bandes, lignes, trait };
+  }
+  // Interprétation des lignes lues : { t, x, y, w, h, xa, xb } (image redressée)
+  function interpreterTableauPoste(lus, debutIso) {
+    const dateDe = dateDePeriode(debutIso), deux = (x) => String(x).padStart(2, "0");
+    const its = lus.filter((l) => l.t && l.t.trim()).map((l) => ({ ...l, n: normIA(l.t).replace(/[|\[\]{}_“”"«»]/g, " ").replace(/\s+/g, " ").trim(), cx: (l.xa + l.xb) / 2, cy: l.y + l.h / 2 }));
+    const reD = /(?:^|\s)(\d{1,2})\s?[-–.]?\s?(janv|fevr?|mars|avr|mai|juin|juil|aout|sept?|oct|nov|dec)/;
+    let dates = its.map((m) => { const x = m.n.replace(/[^a-z0-9 -]/g, "").match(reD); const iso = x && dateDe(+x[1], MOIS_FR[x[2]] || MOIS_FR[x[2].slice(0, 3)]); return iso ? { m, iso } : null; }).filter(Boolean);
+    // noms des jours (DIMANCHE, LUNDI…) : bien lus même quand la date l'est mal
+    const DOW = { dimanche: 0, lundi: 1, mardi: 2, mercredi: 3, jeudi: 4, vendredi: 5, samedi: 6 };
+    let noms = its.map((m) => { const t = m.n.replace(/[^a-z]/g, ""); const k = Object.keys(DOW).find((j) => t === j || (t.length >= 5 && (t.includes(j.slice(0, 5)) || t.includes(j.slice(-5))))); return k ? { m, dow: DOW[k] } : null; }).filter(Boolean);
+    // rangée d'en-tête : la plus fournie (dates et noms de jours sont l'un sous l'autre)
+    const tete = [...dates.map((d) => d.m), ...noms.map((d) => d.m)];
+    if (tete.length < 2) return null;
+    let rang = []; for (const m of tete) { const r = tete.filter((e) => Math.abs(e.cy - m.cy) < m.h * 4); if (r.length > rang.length) rang = r; }
+    dates = dates.filter((d) => rang.includes(d.m)); noms = noms.filter((d) => rang.includes(d.m));
+    const jours = (iso) => Math.round(new Date(iso + "T12:00") / 864e5);
+    const dowDe = (iso) => new Date(iso + "T12:00").getDay();
+    // largeur d'une journée : celle sur laquelle le plus de paires (dates ou noms de jours) s'accordent
+    const paires = [];
+    for (let i = 0; i < dates.length; i++) for (let j = i + 1; j < dates.length; j++) { const dj = jours(dates[j].iso) - jours(dates[i].iso); if (dj && Math.abs(dj) < 15) paires.push((dates[j].m.cx - dates[i].m.cx) / dj); }
+    for (let i = 0; i < noms.length; i++) for (let j = 0; j < noms.length; j++) { if (noms[j].m.cx <= noms[i].m.cx + 10) continue; const dj = ((noms[j].dow - noms[i].dow + 7) % 7) || 7; paires.push((noms[j].m.cx - noms[i].m.cx) / dj); }
+    let pas = 0, voix = 0;
+    for (const p of paires) { if (!(p > 20)) continue; const ok = paires.filter((q) => Math.abs(q - p) < p * 0.08); if (ok.length > voix) { voix = ok.length; pas = ok.reduce((u, q) => u + q, 0) / ok.length; } }
+    if (!(pas > 20)) return null;
+    const x0 = Math.min(...rang.map((m) => m.cx));
+    // jour de la semaine de la première colonne, voté par les noms de jours et les dates lues
+    const votesDow = new Array(7).fill(0);
+    for (const n2 of noms) votesDow[(((n2.dow - Math.round((n2.m.cx - x0) / pas)) % 7) + 7) % 7] += 2;
+    for (const d of dates) votesDow[(((dowDe(d.iso) - Math.round((d.m.cx - x0) / pas)) % 7) + 7) % 7] += 1;
+    const dow0 = votesDow.indexOf(Math.max(...votesDow));
+    // date de la première colonne : celle des dates lues qui s'accordent avec ce jour; sinon, le plus près de la période choisie
+    const cand = {};
+    for (const d of dates) { const iso0 = isoPlus(d.iso, -Math.round((d.m.cx - x0) / pas)); if (dowDe(iso0) === dow0) cand[iso0] = (cand[iso0] || 0) + 1; }
+    let iso0 = Object.keys(cand).sort((u, v) => cand[v] - cand[u])[0];
+    if (!iso0) { for (let k = -3; k <= 3 && !iso0; k++) { const c2 = isoPlus(debutIso, k); if (dowDe(c2) === dow0) iso0 = c2; } }
+    const base = { iso: iso0, m: { cx: x0 } };
+    // colonne = nombre de jours depuis la date de base, selon la position (tolère une colonne coupée en deux)
+    for (const m of its) m.k = Math.round((m.cx - base.m.cx) / pas);
+    const cols = [...new Set(its.map((m) => m.k))].sort((u, v) => u - v).map((k) => ({ k, iso: null }));
+        // à droite : chaque colonne suivante = jour suivant; à gauche : une seule, si on y voit un jour de semaine
+    const jourSem = /(lun|mar|mer|jeu|ven|sam|dim)[a-z]*di|\d{1,2}\s?-\s?[a-z]{2,4}$/;
+    for (const c of cols) if (c.k >= 0) c.iso = isoPlus(base.iso, c.k);
+    for (const c of cols) if (!c.iso && c.k === -1 && its.some((m) => m.k === c.k && jourSem.test(m.n))) c.iso = isoPlus(base.iso, c.k);
+    // bas de l'en-tête (dates et jours), colonne par colonne : la photo peut pencher
+    const basTete = new Map(); for (const m of rang) basTete.set(m.k, Math.max(basTete.get(m.k) || 0, m.y + m.h));
+    const basMed = [...basTete.values()].sort((u, v) => u - v)[Math.floor(basTete.size / 2)];
+    const sousTete = (m) => m.cy > (basTete.get(m.k) || basMed);
+    const hautDates = Math.min(...basTete.values());
+    // bas du tableau : la détention (et ce qui suit) n'est pas un quart de patrouille. Une rangée au-dessus de la première
+    // étiquette « Détention » n'en fait partie que si son étiquette n'est pas « Minimum » (la première est parfois illisible)
+    const det = its.filter((m) => m.cy > hautDates && /^\W{0,2}(d.?t.?n|.?etent|.?tention)/.test(m.n)).sort((u, v) => u.cy - v.cy)[0];
+    let fin = Math.min(...its.filter((m) => m.cy > hautDates && /^\W{0,2}(imprim|confidential|volontaires)/.test(m.n)).map((m) => m.y), Infinity);
+    let pe = 25, etiq = [];
+    if (det) {
+      etiq = its.filter((m) => m.k < 0 && m.cy > hautDates);
+      // hauteur d'une rangée : écart habituel entre deux matricules d'une même colonne
+      const ec = [];
+      for (const k of new Set(its.filter((m) => m.k >= 0).map((m) => m.k))) { const ys = its.filter((m) => m.k === k && /\d{4,5}/.test(m.n)).map((m) => m.cy).sort((u, v) => u - v); for (let i = 1; i < ys.length; i++) ec.push(ys[i] - ys[i - 1]); }
+      ec.sort((u, v) => u - v); pe = ec[Math.floor(ec.length * 0.3)] || 25;
+    }
+    const estMinimum = (m) => etiq.some((e) => Math.abs(e.cy - m.cy) < pe * 0.6 && /minim|nimum|inimu|imum|mini|nimu/.test(e.n.replace(/[^a-z]/g, "")));
+    const horsTableau = (m) => m.cy >= fin || (det && m.cy > det.cy - pe * 2.2 && !estMinimum(m));
+    const corps = its.filter((m) => sousTete(m) && !horsTableau(m));
+    const colDe = (m) => cols.find((c) => c.k === m.k && c.iso);
+    // heures : minutes 00 ou 30 seulement (un « 3 » mal lu donne souvent « 2 »)
+    const heureDe = (h, m) => `${deux(+h % 24)}:${!m || m === "00" ? "00" : m === "30" || /^[235]/.test(m) ? "30" : "00"}`;
+    const reEnt = /(\d{1,2})\s?[hn]\s?(\d{2})?\s?h?\s?(?:a|-|–)\s?(\d{1,2})\s?[hn]\s?(\d{2})?/;
+    const lireEntete = (m) => { const x = m.n.match(reEnt); return x && +x[1] < 25 && +x[3] < 25 ? [heureDe(x[1], x[2]), heureDe(x[3], x[4])] : null; };
+    const reMat = /(?:^|[^0-9:])(\d{4,5})(?![0-9:h])/;
+    const rePlageTS = /(\d{1,2})\s?[:.h]\s?(\d{2})?\s?h?\s?[-–~]\s?(\d{1,2})\s?[:.h]?\s?(\d{2})?\s?h/;
+    const estTS = (m) => /^\W{0,2}t\s?s\b|^\W{0,2}ts/.test(m.n) || /\d{1,2}[:.]\d{2}\s?-|\d\s?-\s?\d{1,2}\s?[hn]\b/.test(m.n);
+    const entetes = corps.filter((m) => !estTS(m) && !/:/.test(m.n) && lireEntete(m) && /=|\ba\b/.test(m.n) && colDe(m));
+    const cases = corps.filter((m) => colDe(m) && !entetes.includes(m) && (estTS(m) || reMat.test(m.n)));
+    // heures lues plusieurs fois (même plage dans d'autres colonnes) = fiables; une lecture isolée et proche est corrigée
+    const fiabiliser = (paires) => {
+      const f = {}; for (const p of paires) if (p) f[p.join("-")] = (f[p.join("-")] || 0) + 1;
+      const surs = Object.keys(f).filter((k) => f[k] >= 2).sort((u, v) => f[v] - f[u]);
+      const ecart = (u, v) => { let e = 0; for (let i = 0; i < u.length; i++) if (u[i] !== v[i]) e++; return e; };
+      // une lecture (même répétée) qui diffère d'un seul chiffre d'une lecture plus fréquente est corrigée
+      return (p) => { if (!p) return p; const k = p.join("-"); const plus = surs.find((s2) => f[s2] > (f[k] || 0) * 1.4 && ecart(s2, k) <= (surs.includes(k) ? 1 : 2)); return plus ? plus.split("-") : p; };
+    };
+    const rangs = [];
+    for (const m of [...entetes].sort((u, v) => u.cy - v.cy)) { const r = rangs.find((x) => Math.abs(x.y - m.cy) < m.h * 1.2); if (r) r.m.push(m); else rangs.push({ y: m.cy, h: m.h, m: [m] }); }
+    const blocs = [];
+    for (const r of rangs) { const der = blocs[blocs.length - 1]; if (der && !cases.some((c) => c.cy > der.y1 && c.cy < r.y)) { der.r.push(r); der.y1 = r.y; } else blocs.push({ r: [r], y0: r.y, y1: r.y }); }
+    if (!blocs.length) return null;
+    // écart habituel entre deux rangées (pour repérer la fin du dernier bloc, avant la détention)
+    const ecarts = [];
+    for (const c of cols) { const ys = cases.filter((m) => colDe(m) === c).map((m) => m.cy).sort((u, v) => u - v); for (let i = 1; i < ys.length; i++) ecarts.push(ys[i] - ys[i - 1]); }
+    ecarts.sort((u, v) => u - v); const pasRang = ecarts[Math.floor(ecarts.length * 0.3)] || 20;
+    const plagesTS = cases.filter(estTS).map((m) => { const x = m.n.match(rePlageTS); return x && +x[1] < 25 && +x[3] < 25 ? [heureDe(x[1], x[2]), heureDe(x[3], x[4])] : null; });
+    const fiableTS = fiabiliser(plagesTS);
+    const quarts = [];
+    // heures de chaque bloc, par colonne
+    const heures = blocs.map((b) => {
+      const parCol = new Map();
+      for (const c of cols.filter((c) => c.iso)) {
+        const es = b.r.map((r) => r.m.find((m) => colDe(m) === c)).filter(Boolean).map(lireEntete);
+        if (es.length) parCol.set(c, [es[0][0], es[es.length - 1][1]]);
+      }
+      const nbLus = (c) => b.r.filter((r) => r.m.some((m) => colDe(m) === c)).length;
+      const fiable = fiabiliser([...parCol.values()]);
+      // colonnes dont tous les en-têtes du bloc sont lus : elles donnent les heures habituelles
+      const complets = [...parCol.entries()].filter(([c]) => nbLus(c) === b.r.length);
+      const freq = {}; for (const [, v] of complets.length ? complets : [...parCol.entries()]) { const k = fiable(v).join("-"); freq[k] = (freq[k] || 0) + 1; }
+      const commun = (Object.keys(freq).sort((u, z) => freq[z] - freq[u])[0] || "-").split("-");
+      const res = new Map();
+      for (const c of cols.filter((c) => c.iso)) {
+        // en-tête incomplet (une des lignes d'heures illisible) : heures habituelles du bloc
+        const premier = b.r[0].m.find((m) => colDe(m) === c), dernierE = b.r[b.r.length - 1].m.find((m) => colDe(m) === c);
+        res.set(c, { hd: premier ? fiable(parCol.get(c))[0] : commun[0], hf: dernierE && (b.r.length > 1 || premier) ? fiable(parCol.get(c))[1] : commun[1], finLue: !!dernierE && b.r.length > 1 });
+      }
+      return res;
+    });
+    // les relèves se suivent : la fin d'un bloc est le début du suivant (le dernier finit au début du premier)
+    const ecartH = (u, v) => { let e = 0; for (let i = 0; i < Math.max(u.length, v.length); i++) if (u[i] !== v[i]) e++; return e; };
+    heures.forEach((hs, i) => { const suiv = heures[(i + 1) % heures.length]; if (heures.length < 2) return;
+      for (const [c, v] of hs) { const s2 = suiv.get(c); if (s2 && s2.hd && v.hf !== s2.hd && ecartH(v.hf || "", s2.hd) <= (v.finLue ? 1 : 3)) v.hf = s2.hd; } });
+    blocs.forEach((b, i) => {
+      const dernier = i + 1 === blocs.length, haut = b.y1 + 2, bas = dernier ? fin : blocs[i + 1].y0 - 2;
+      for (const c of cols.filter((c) => c.iso)) {
+        const { hd, hf } = heures[i].get(c);
+        const hh = +String(hd).slice(0, 2), code = !hd ? "J" : hh >= 22 || hh < 5 ? "N" : hh >= 12 ? "S" : "J";
+        const offerts = new Map();
+        let prec = haut;
+        for (const m of cases.filter((m) => colDe(m) === c && m.cy > haut && m.cy < bas).sort((u, z) => u.cy - z.cy)) {
+          if (dernier && m.cy - prec > pasRang * 3.2) break; // rangées vides puis détention : fin du tableau
+          prec = m.cy;
+          const x = m.n.match(rePlageTS), debut1 = m.n.match(/^\W{0,2}t\s?s\s+(\d{1,2})\s?h(\d{2})?\b/);
+          const [d, f] = x && +x[1] < 25 && +x[3] < 25 ? (estTS(m) ? fiableTS([heureDe(x[1], x[2]), heureDe(x[3], x[4])]) : [heureDe(x[1], x[2]), heureDe(x[3], x[4])]) : debut1 ? [heureDe(debut1[1], debut1[2]), hf] : [hd, hf];
+          const sansHeures = m.n.replace(/(\d{1,2})\s?[:.h]\s?(\d{2})?\s?h?/g, " ");
+          let mat = (sansHeures.match(reMat) || [])[1];
+          // un nombre de 4 chiffres n'est un matricule que seul dans sa case (sinon c'est souvent un morceau d'heure)
+          if (mat && (/^0+$/.test(mat) || (mat.length === 4 && ((m.n.match(/\d/g) || []).length > 4 || /[:\-–]/.test(m.n))))) mat = undefined;
+          if (estTS(m) && !mat) { const k = d + "-" + f; offerts.set(k, { jour: c.iso, debut: d, fin: f, code: "X", ts: true, places: ((offerts.get(k) || {}).places || 0) + 1, auto: true }); continue; }
+          if (!mat) continue;
+          quarts.push({ jour: c.iso, debut: d, fin: f, code: estTS(m) ? "X" : code, matricule: mat, ts: false, auto: true });
+        }
+        quarts.push(...offerts.values());
+      }
+    });
+    return quarts.length ? quarts : null;
+  }
+  async function lireTableauPoste(canvas, debutIso, w, progres, erreur) {
+    // taille de travail : le petit côté vers 2400 px (texte assez gros), au plus 9 millions de points
+    let k = Math.min(3, 2400 / Math.min(canvas.width, canvas.height));
+    k = Math.min(k, Math.sqrt(9e6 / (canvas.width * canvas.height)));
+    let W = Math.round(canvas.width * k), H = Math.round(canvas.height * k);
+    let c = document.createElement("canvas"); c.width = W; c.height = H;
+    let ctx = c.getContext("2d", { willReadFrequently: true }); ctx.imageSmoothingQuality = "high"; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); ctx.drawImage(canvas, 0, 0, W, H);
+    const r = Math.max(5, Math.round(W / 300));
+    if (progres) progres("Repérage du tableau…");
+    let n = grisNormalise(ctx, W, H, r);
+    // redresse la photo : les lignes du tableau deviennent horizontales et les colonnes verticales
+    // (deux cisaillements indépendants : une photo prise un peu de côté penche différemment dans les deux sens)
+    const tA = Math.tan((angleTableau(n, W, H) * Math.PI) / 180), tB = Math.tan((angleTableau(n, W, H, true) * Math.PI) / 180);
+    if (Math.abs(tA) > 0.003 || Math.abs(tB) > 0.003) {
+      const W2 = Math.round(W + Math.abs(tB) * H), H2 = Math.round(H + Math.abs(tA) * W);
+      const c2 = document.createElement("canvas"); c2.width = W2; c2.height = H2;
+      const x2 = c2.getContext("2d", { willReadFrequently: true }); x2.fillStyle = "#fff"; x2.fillRect(0, 0, W2, H2);
+      x2.setTransform(1, -tA, -tB, 1, tB > 0 ? tB * H : 0, tA > 0 ? tA * W : 0); x2.drawImage(c, 0, 0); x2.setTransform(1, 0, 0, 1, 0, 0);
+      c.width = 0; c = c2; ctx = x2; W = W2; H = H2; n = grisNormalise(ctx, W, H, r);
+    }
+    const { lignes, trait } = decouperTableau(n, W, H);
+    if (lignes.length < 10) { c.width = 0; return null; }
+    n = null;
+    await w.setParameters({ tessedit_pageseg_mode: "7", tessedit_char_whitelist: "" });
+    // chaque ligne est découpée dans la photo redressée, agrandie, puis le fond coloré est retiré
+    const piece = document.createElement("canvas"), pctx = piece.getContext("2d", { willReadFrequently: true });
+    const lirePiece = async (l, hauteur, noir, otsu, flou) => {
+      // seulement les rangées de la ligne de texte (les traits au-dessus et au-dessous restent dehors), marges blanches
+      const z = Math.max(1, Math.min(4, hauteur / l.h)), padX = Math.round(l.h * 0.4);
+      const sx = Math.max(0, l.x - padX), sy = Math.max(0, l.y - 1), sw = Math.min(W - sx, l.w + padX * 2), sh = Math.min(H - sy, l.h + 2);
+      const pw = Math.round(sw * z), ph = Math.round(sh * z), M = Math.round(12 + l.h * z * 0.3);
+      piece.width = pw + M * 2; piece.height = ph + M * 2;
+      pctx.fillStyle = "#fff"; pctx.fillRect(0, 0, piece.width, piece.height);
+      pctx.imageSmoothingQuality = "high"; pctx.drawImage(c, sx, sy, sw, sh, M, M, pw, ph);
+      const im = pctx.getImageData(0, 0, piece.width, piece.height), d = im.data;
+      if (flou) { // trame grise (photocopie) : un léger flou efface les points, pas les chiffres
+        const W2 = piece.width, H2 = piece.height, g0 = new Float32Array(W2 * H2), r2 = Math.max(1, Math.round(hauteur / 16));
+        for (let j = 0; j < g0.length; j++) g0[j] = (d[j * 4] + d[j * 4 + 1] + d[j * 4 + 2]) / 3;
+        for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) { let t = 0, n2 = 0; for (let yy = Math.max(0, y - r2); yy <= Math.min(H2 - 1, y + r2); yy++) for (let xx = Math.max(0, x - r2); xx <= Math.min(W2 - 1, x + r2); xx++) { t += g0[yy * W2 + xx]; n2++; } const o = (y * W2 + x) * 4; d[o] = d[o + 1] = d[o + 2] = t / n2; }
+      }
+      // fond = gris clair de la case (papier ou couleur); l'encre, nettement plus foncée, devient noire
+      const gs = []; for (let y = M; y < M + ph; y += 2) for (let x = M; x < M + pw; x += 2) { const o = (y * piece.width + x) * 4, g1 = (d[o] + d[o + 1] + d[o + 2]) / 3; if (g1 < 253) gs.push(g1); }
+      gs.sort((u, v) => u - v); const fond = Math.max(gs[Math.floor(gs.length * 0.85)] || 255, 1);
+      if (otsu) { // seuil automatique (texte sur fond foncé)
+        const hist = new Array(256).fill(0); for (const g of gs) hist[Math.round(g)]++;
+        let tot = gs.length, sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+        let sB = 0, wB = 0, best = 0, seuil = 128;
+        for (let i = 0; i < 256; i++) { wB += hist[i]; if (!wB) continue; const wF = tot - wB; if (!wF) break; sB += i * hist[i]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2; if (v > best) { best = v; seuil = i; } }
+        for (let o = 0; o < d.length; o += 4) { const g = (d[o] + d[o + 1] + d[o + 2]) / 3 > seuil ? 255 : 0; d[o] = d[o + 1] = d[o + 2] = g; d[o + 3] = 255; }
+        pctx.putImageData(im, 0, 0);
+        const r0 = await Promise.race([w.recognize(piece), erreur]);
+        return (r0.data.text || "").replace(/\s+/g, " ").trim();
+      }
+      for (let o = 0; o < d.length; o += 4) {
+        const v = (d[o] + d[o + 1] + d[o + 2]) / 3 / fond, g = Math.max(0, Math.min(255, ((v - noir) / (0.92 - noir)) * 255));
+        d[o] = d[o + 1] = d[o + 2] = g; d[o + 3] = 255;
+      }
+      pctx.putImageData(im, 0, 0);
+      const { data } = await Promise.race([w.recognize(piece), erreur]);
+      return (data.text || "").replace(/\s+/g, " ").trim();
+    };
+    // une ligne illisible est relue autrement (taille et contraste différents)
+    const utile = (t) => /\d{4,5}|\d\s?[h:]\s?\d|^\W{0,2}t\s?s\b|\d{1,2}\s?-\s?[a-z]{3}|min|tention|ffecti/i.test(t);
+    const lus = [];
+    for (let i = 0; i < lignes.length; i++) {
+      const l = lignes[i];
+      if (progres && i % 5 === 0) progres(`Lecture de l'horaire : ${Math.round((i / lignes.length) * 100)} %`);
+      let t = await lirePiece(l, 32, 0.3);
+      for (const [hh, nn, ot, fl] of [[24, 0.45], [32, 0, true], [40, 0.2], [40, 0, true, true]]) { if (utile(t)) break; const t2 = await lirePiece(l, hh, nn, ot, fl); if (utile(t2)) t = t2; }
+      lus.push({ ...l, t });
+    }
+    c.width = 0; piece.width = 0;
+    return interpreterTableauPoste(lus, debutIso);
+  }
   let tesseractCharge = null;
   function chargerTesseract() {
     if (window.Tesseract) return Promise.resolve();
@@ -10221,10 +10593,16 @@ Format :
   async function lireHoraire(canvas, debutIso, progres) {
     await chargerTesseract();
     let w = null, echec;
-    const erreur = new Promise((_, ko) => { echec = ko; setTimeout(() => ko(new Error("délai dépassé")), 180000); });
+    const erreur = new Promise((_, ko) => { echec = ko; setTimeout(() => ko(new Error("délai dépassé")), 300000); });
     try {
       w = await Promise.race([window.Tesseract.createWorker("fra", 1, { errorHandler: (e) => echec(new Error(String((e && e.message) || e))) }), erreur]);
-      await w.setParameters({ tessedit_pageseg_mode: "11" });
+      // horaire de poste en tableau (jours en colonnes, relèves, matricules, TS) : lu ligne par ligne
+      try {
+        const t = await lireTableauPoste(canvas, debutIso, w, progres, erreur);
+        if (t && t.length >= 3) return { quarts: t, mode: "tableau" };
+      } catch (e) { if (/délai/.test(String(e && e.message))) throw e; }
+      if (progres) progres("Lecture de l'horaire…");
+      await w.setParameters({ tessedit_pageseg_mode: "11", tessedit_char_whitelist: "" });
       const a = await Promise.race([w.recognize(canvas), erreur]);
       const mots = (a.data.words || []).map((m) => ({ t: m.text, x: m.bbox.x0, y: m.bbox.y0, w: m.bbox.x1 - m.bbox.x0, h: m.bbox.y1 - m.bbox.y0 }));
       const g = detecterGrille(mots, debutIso);
@@ -10268,7 +10646,7 @@ Format :
     btn.disabled = true; etatP.textContent = "Lecture de l'horaire… (la première fois, le module de lecture se télécharge : quelques secondes)";
     let canvas = null, lignes = null;
     try {
-      canvas = await preparerPhoto(f);
+      canvas = await preparerPhoto(f, 4200); // un horaire a beaucoup de petits chiffres : pleine résolution
       const lu = await lireHoraire(canvas, $("#pub-debut").value || aujourdhuiISO(), (t) => (etatP.textContent = t));
       const qs = lu.quarts;
       if (!qs.length) { etatP.textContent = "Aucun quart reconnu. Reprenez la photo bien à plat et éclairée, ou entrez les quarts à la main."; return; }
@@ -10280,7 +10658,7 @@ Format :
       $$("tr", tb).forEach((tr) => { if (!$(".pq-mat", tr).value && !$(".pq-debut", tr).value && !$(".pq-ts", tr).checked) tr.remove(); });
       qs.forEach((q) => tb.appendChild(ligneQuartPub(q)));
       majComptePub();
-      etatP.textContent = `${qs.length} quart${qs.length > 1 ? "s" : ""} lu${qs.length > 1 ? "s" : ""} sur la photo (${lu.mode === "grille" ? "horaire en grille" : "horaire en liste"}, lignes surlignées). Vérifiez chaque ligne avant de publier${lu.mode === "grille" ? " et ajoutez les heures des quarts" : ""}. La photo a été effacée.`;
+      etatP.textContent = `${qs.length} quart${qs.length > 1 ? "s" : ""} lu${qs.length > 1 ? "s" : ""} sur la photo (${lu.mode === "tableau" ? "horaire du poste en tableau" : lu.mode === "grille" ? "horaire en grille" : "horaire en liste"}, lignes surlignées). Vérifiez chaque ligne avant de publier${lu.mode === "grille" ? " et ajoutez les heures des quarts" : lu.mode === "tableau" ? " : les matricules écrits à la main sont souvent mal lus" : ""}. La photo a été effacée.`;
     } catch (err) {
       etatP.textContent = "Lecture impossible : " + String((err && err.message) || err).replace(/^Error:\s*/, "") + ". Entrez les quarts à la main.";
     } finally {
