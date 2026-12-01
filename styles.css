@@ -3483,3 +3483,9 @@ html[data-theme="dark"] .hb-quarts .hb-lu, html[data-style="nuit"] .hb-quarts .h
 .hb-effacer { display: block; width: 100%; margin: 18px 0 4px; color: #c0392b; border-color: color-mix(in srgb, #c0392b 40%, transparent); }
 .hb-effacer.hb-effacer-arme { background: #c0392b; color: #fff; border-color: #c0392b; }
 html[data-theme="dark"] .hb-effacer:not(.hb-effacer-arme), html[data-style="nuit"] .hb-effacer:not(.hb-effacer-arme) { color: #ff8a7a; }
+
+/* Conseils pour reprendre une photo d'horaire */
+.pub-conseils { margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, #e0a100 14%, var(--surface)); border: 1px solid color-mix(in srgb, #e0a100 45%, transparent); font-size: .9rem; }
+.pub-conseils ul { margin: 6px 0 0; padding-left: 18px; }
+.pub-conseils li + li { margin-top: 4px; }
+.pub-conseils-grave { background: color-mix(in srgb, #c0392b 12%, var(--surface)); border-color: color-mix(in srgb, #c0392b 45%, transparent); }

@@ -9943,6 +9943,7 @@ Format :
   let pubBeta = false; // fiche de publication ouverte depuis la bêta « Poste » (mode test)
   function ouvrirPublication() {
     pubBeta = false; $("#pub-titre-h").textContent = "Publier un horaire de travail"; $("#pub-ok").textContent = "Publier au poste";
+    $("#pub-photo-conseils").hidden = true;
     const lun = isoPlus(lundiDe(aujourdhuiISO()), 7);
     $("#pub-debut").value = lun; $("#pub-fin").value = isoPlus(lun, 13); $("#pub-titre").value = "";
     $("#pub-table tbody").innerHTML = ""; $("#pub-table tbody").appendChild(ligneQuartPub({ jour: lun })); majComptePub();
@@ -10381,7 +10382,7 @@ Format :
     return { bandes, lignes, trait };
   }
   // Interprétation des lignes lues : { t, x, y, w, h, xa, xb } (image redressée)
-  function interpreterTableauPoste(lus, debutIso) {
+  function interpreterTableauPoste(lus, debutIso, diag = {}) {
     const dateDe = dateDePeriode(debutIso), deux = (x) => String(x).padStart(2, "0");
     const its = lus.filter((l) => l.t && l.t.trim()).map((l) => ({ ...l, n: normIA(l.t).replace(/[|\[\]{}_“”"«»]/g, " ").replace(/\s+/g, " ").trim(), cx: (l.xa + l.xb) / 2, cy: l.y + l.h / 2 }));
     const reD = /(?:^|\s)(\d{1,2})\s?[-–.]?\s?(janv|fevr?|mars|avr|mai|juin|juil|aout|sept?|oct|nov|dec)/;
@@ -10391,7 +10392,7 @@ Format :
     let noms = its.map((m) => { const t = m.n.replace(/[^a-z]/g, ""); const k = Object.keys(DOW).find((j) => t === j || (t.length >= 5 && (t.includes(j.slice(0, 5)) || t.includes(j.slice(-5))))); return k ? { m, dow: DOW[k] } : null; }).filter(Boolean);
     // rangée d'en-tête : la plus fournie (dates et noms de jours sont l'un sous l'autre)
     const tete = [...dates.map((d) => d.m), ...noms.map((d) => d.m)];
-    if (tete.length < 2) return null;
+    if (tete.length < 2) { diag.sansDates = true; return null; }
     let rang = []; for (const m of tete) { const r = tete.filter((e) => Math.abs(e.cy - m.cy) < m.h * 4); if (r.length > rang.length) rang = r; }
     dates = dates.filter((d) => rang.includes(d.m)); noms = noms.filter((d) => rang.includes(d.m));
     const jours = (iso) => Math.round(new Date(iso + "T12:00") / 864e5);
@@ -10402,7 +10403,7 @@ Format :
     for (let i = 0; i < noms.length; i++) for (let j = 0; j < noms.length; j++) { if (noms[j].m.cx <= noms[i].m.cx + 10) continue; const dj = ((noms[j].dow - noms[i].dow + 7) % 7) || 7; paires.push((noms[j].m.cx - noms[i].m.cx) / dj); }
     let pas = 0, voix = 0;
     for (const p of paires) { if (!(p > 20)) continue; const ok = paires.filter((q) => Math.abs(q - p) < p * 0.08); if (ok.length > voix) { voix = ok.length; pas = ok.reduce((u, q) => u + q, 0) / ok.length; } }
-    if (!(pas > 20)) return null;
+    if (!(pas > 20)) { diag.sansDates = true; return null; }
     const x0 = Math.min(...rang.map((m) => m.cx));
     // jour de la semaine de la première colonne, voté par les noms de jours et les dates lues
     const votesDow = new Array(7).fill(0);
@@ -10422,6 +10423,7 @@ Format :
     const jourSem = /(lun|mar|mer|jeu|ven|sam|dim)[a-z]*di|\d{1,2}\s?-\s?[a-z]{2,4}$/;
     for (const c of cols) if (c.k >= 0) c.iso = isoPlus(base.iso, c.k);
     for (const c of cols) if (!c.iso && c.k === -1 && its.some((m) => m.k === c.k && jourSem.test(m.n))) c.iso = isoPlus(base.iso, c.k);
+    diag.jours = cols.filter((c) => c.iso && its.some((m) => m.k === c.k && /\d{4,5}/.test(m.n))).length;
     // bas de l'en-tête (dates et jours), colonne par colonne : la photo peut pencher
     const basTete = new Map(); for (const m of rang) basTete.set(m.k, Math.max(basTete.get(m.k) || 0, m.y + m.h));
     const basMed = [...basTete.values()].sort((u, v) => u - v)[Math.floor(basTete.size / 2)];
@@ -10439,8 +10441,8 @@ Format :
       for (const k of new Set(its.filter((m) => m.k >= 0).map((m) => m.k))) { const ys = its.filter((m) => m.k === k && /\d{4,5}/.test(m.n)).map((m) => m.cy).sort((u, v) => u - v); for (let i = 1; i < ys.length; i++) ec.push(ys[i] - ys[i - 1]); }
       ec.sort((u, v) => u - v); pe = ec[Math.floor(ec.length * 0.3)] || 25;
     }
-    const estMinimum = (m) => etiq.some((e) => Math.abs(e.cy - m.cy) < pe * 0.6 && /minim|nimum|inimu|imum|mini|nimu/.test(e.n.replace(/[^a-z]/g, "")));
-    const horsTableau = (m) => m.cy >= fin || (det && m.cy > det.cy - pe * 2.2 && !estMinimum(m));
+    const estMinimum = (m) => etiq.some((e) => Math.abs(e.cy - m.cy) < pe * 0.6 && /minim|nimum|inimu|imum/.test(e.n.replace(/[^a-z]/g, "")));
+    const horsTableau = (m) => m.cy >= fin || (det && m.cy > det.cy - pe * 3.2 && !estMinimum(m));
     const corps = its.filter((m) => sousTete(m) && !horsTableau(m));
     const colDe = (m) => cols.find((c) => c.k === m.k && c.iso);
     // heures : minutes 00 ou 30 seulement (un « 3 » mal lu donne souvent « 2 »)
@@ -10463,7 +10465,8 @@ Format :
     const rangs = [];
     for (const m of [...entetes].sort((u, v) => u.cy - v.cy)) { const r = rangs.find((x) => Math.abs(x.y - m.cy) < m.h * 1.2); if (r) r.m.push(m); else rangs.push({ y: m.cy, h: m.h, m: [m] }); }
     const blocs = [];
-    for (const r of rangs) { const der = blocs[blocs.length - 1]; if (der && !cases.some((c) => c.cy > der.y1 && c.cy < r.y)) { der.r.push(r); der.y1 = r.y; } else blocs.push({ r: [r], y0: r.y, y1: r.y }); }
+    // deux rangées d'en-têtes collées (ex. 00h à 04h puis 04h à 07h) forment toujours un seul bloc
+    for (const r of rangs) { const der = blocs[blocs.length - 1]; if (der && (r.y - der.y1 < r.h * 2.2 || !cases.some((c) => c.cy > der.y1 && c.cy < r.y))) { der.r.push(r); der.y1 = r.y; } else blocs.push({ r: [r], y0: r.y, y1: r.y }); }
     if (!blocs.length) return null;
     // écart habituel entre deux rangées (pour repérer la fin du dernier bloc, avant la détention)
     const ecarts = [];
@@ -10522,7 +10525,7 @@ Format :
     });
     return quarts.length ? quarts : null;
   }
-  async function lireTableauPoste(canvas, debutIso, w, progres, erreur) {
+  async function lireTableauPoste(canvas, debutIso, w, progres, erreur, diag = {}) {
     // taille de travail : le petit côté vers 2400 px (texte assez gros), au plus 9 millions de points
     let k = Math.min(3, 2400 / Math.min(canvas.width, canvas.height));
     k = Math.min(k, Math.sqrt(9e6 / (canvas.width * canvas.height)));
@@ -10543,25 +10546,54 @@ Format :
       c.width = 0; c = c2; ctx = x2; W = W2; H = H2; n = grisNormalise(ctx, W, H, r);
     }
     const { lignes, trait } = decouperTableau(n, W, H);
+    // qualité de la photo : taille du texte, netteté, lumière, angle (pour dire quoi corriger)
+    {
+      const hs = lignes.map((l) => l.h).sort((u, v) => u - v);
+      diag.texte = hs.length ? hs[Math.floor(hs.length / 2)] / k : 0; // hauteur des chiffres, en points de la photo
+      const nets = [];
+      for (const l of lignes.slice(0, 400)) {
+        let gmax = [], lo = 255, hi = 0;
+        for (let y = l.y; y < l.y + l.h; y++) for (let x = l.x; x < l.x + l.w - 1; x++) { const j = y * W + x, v = n[j]; if (v < lo) lo = v; if (v > hi) hi = v; gmax.push(Math.abs(n[j + 1] - v)); }
+        if (hi - lo < 60 || !gmax.length) continue;
+        gmax.sort((u, v) => u - v); nets.push(gmax[Math.floor(gmax.length * 0.97)] / (hi - lo));
+      }
+      nets.sort((u, v) => u - v); diag.nettete = nets.length ? nets[Math.floor(nets.length / 2)] : 0;
+      diag.angle = Math.max(Math.abs(Math.atan(tA)), Math.abs(Math.atan(tB))) * 180 / Math.PI;
+      const vig = document.createElement("canvas"); vig.width = 120; vig.height = Math.max(1, Math.round((120 * H) / W));
+      const vctx = vig.getContext("2d", { willReadFrequently: true }); vctx.drawImage(c, 0, 0, vig.width, vig.height);
+      const vd = vctx.getImageData(0, 0, vig.width, vig.height).data, gr = [];
+      for (let o = 0; o < vd.length; o += 4) gr.push((vd[o] + vd[o + 1] + vd[o + 2]) / 3);
+      gr.sort((u, v) => u - v); diag.lumiere = gr[Math.floor(gr.length * 0.9)]; vig.width = 0;
+      diag.lignes = lignes.length;
+    }
     if (lignes.length < 10) { c.width = 0; return null; }
     n = null;
     await w.setParameters({ tessedit_pageseg_mode: "7", tessedit_char_whitelist: "" });
     // chaque ligne est découpée dans la photo redressée, agrandie, puis le fond coloré est retiré
     const piece = document.createElement("canvas"), pctx = piece.getContext("2d", { willReadFrequently: true });
+    const lecteur = { nom: pontNatifRegistre ? "vision" : "tesseract" };
     // moteur de lecture : Vision d'Apple dans l'app iPhone (le plus fiable), sinon Tesseract
-    let natif = !!(pontNatifRegistre && etat.profil && etat.profil.id);
+    let natif = !!(pontNatifRegistre && etat.profil && etat.profil.id), essaiNatif = true;
+    const viaNatif = async () => {
+      const r = await Promise.race([appelRegistre("lireTexte", { image: piece.toDataURL("image/jpeg", 0.95).split(",")[1] }), erreur]);
+      return (Array.isArray(r) ? r : []).slice().sort((u, v) => (u.x || 0) - (v.x || 0)).map((x) => x.t || "").join(" ").replace(/\s+/g, " ").trim();
+    };
     const lireMoteur = async () => {
       if (natif) {
-        try {
-          const r = await Promise.race([appelRegistre("lireTexte", { image: piece.toDataURL("image/jpeg", 0.92).split(",")[1] }), erreur]);
-          const ls = Array.isArray(r) ? r : [];
-          return ls.slice().sort((u, v) => (u.x || 0) - (v.x || 0)).map((x) => x.t || "").join(" ").replace(/\s+/g, " ").trim();
-        } catch { natif = false; } // pas offert ici (ancienne app, registre fermé) : Tesseract
+        try { const t = await viaNatif(); essaiNatif = false; return t; }
+        catch (e) {
+          // la lecture d'Apple passe par le coffre de l'app : s'il est fermé, Face ID l'ouvre une fois, puis on réessaie
+          if (essaiNatif) {
+            essaiNatif = false;
+            try { if (progres) progres("Face ID : ouverture du lecteur d'Apple…"); await appelRegistre("deverrouiller"); const t = await viaNatif(); lecteur.nom = "vision"; return t; } catch { /* refusé ou non offert */ }
+          }
+          natif = false; lecteur.nom = "tesseract";
+        }
       }
       const { data } = await Promise.race([w.recognize(piece), erreur]);
       return (data.text || "").replace(/\s+/g, " ").trim();
     };
-    const lirePiece = async (l, hauteur, noir, otsu, flou) => {
+    const lirePiece = async (l, hauteur, noir, otsu, flou, dur, brut) => {
       // seulement les rangées de la ligne de texte (les traits au-dessus et au-dessous restent dehors), marges blanches
       const z = Math.max(1, Math.min(4, hauteur / l.h)), padX = Math.round(l.h * 0.4);
       const sx = Math.max(0, l.x - padX), sy = Math.max(0, l.y - 1), sw = Math.min(W - sx, l.w + padX * 2), sh = Math.min(H - sy, l.h + 2);
@@ -10569,6 +10601,11 @@ Format :
       piece.width = pw + M * 2; piece.height = ph + M * 2;
       pctx.fillStyle = "#fff"; pctx.fillRect(0, 0, piece.width, piece.height);
       pctx.imageSmoothingQuality = "high"; pctx.drawImage(c, sx, sy, sw, sh, M, M, pw, ph);
+      if (natif) return lireMoteur(); // Vision lit mieux la photo telle quelle (couleurs comprises)
+      if (brut) { // photo telle quelle, lue comme une ligne brute (chiffres gras ou flous)
+        await w.setParameters({ tessedit_pageseg_mode: "13" });
+        try { return await lireMoteur(); } finally { await w.setParameters({ tessedit_pageseg_mode: "7" }); }
+      }
       const im = pctx.getImageData(0, 0, piece.width, piece.height), d = im.data;
       if (flou) { // trame grise (photocopie) : un léger flou efface les points, pas les chiffres
         const W2 = piece.width, H2 = piece.height, g0 = new Float32Array(W2 * H2), r2 = Math.max(1, Math.round(hauteur / 16));
@@ -10588,7 +10625,7 @@ Format :
         return lireMoteur();
       }
       for (let o = 0; o < d.length; o += 4) {
-        const v = (d[o] + d[o + 1] + d[o + 2]) / 3 / fond, g = Math.max(0, Math.min(255, ((v - noir) / (0.92 - noir)) * 255));
+        const v = (d[o] + d[o + 1] + d[o + 2]) / 3 / fond, g = dur ? (v < dur ? 0 : 255) : Math.max(0, Math.min(255, ((v - noir) / (0.92 - noir)) * 255));
         d[o] = d[o + 1] = d[o + 2] = g; d[o + 3] = 255;
       }
       pctx.putImageData(im, 0, 0);
@@ -10601,7 +10638,7 @@ Format :
       const l = lignes[i];
       if (progres && i % 5 === 0) progres(`Lecture de l'horaire : ${Math.round((i / lignes.length) * 100)} %`);
       let t = await lirePiece(l, natif ? 48 : 32, 0.3);
-      for (const [hh, nn, ot, fl] of [[24, 0.45], [32, 0, true], [40, 0.2], [40, 0, true, true]]) { if (utile(t)) break; const t2 = await lirePiece(l, hh, nn, ot, fl); if (utile(t2)) t = t2; }
+      for (const [hh, nn, ot, fl, du, br] of [[36, 0, false, false, 0.6], [36, 0, false, false, 0, true], [24, 0.45], [32, 0, true], [40, 0.2], [40, 0, true, true]]) { if (utile(t)) break; const t2 = await lirePiece(l, hh, nn, ot, fl, du, br); if (utile(t2)) t = t2; }
       lus.push({ ...l, t });
     }
     // Tesseract : chaque matricule est relu deux autres fois (tailles et contrastes différents, chiffres seulement);
@@ -10613,10 +10650,10 @@ Format :
       for (let i = 0; i < aRevoir.length; i++) {
         const l = aRevoir[i], n0 = nombres(l.t)[0];
         if (progres && i % 5 === 0) progres(`Vérification des matricules : ${Math.round((i / aRevoir.length) * 100)} %`);
-        const n1 = nombres(await lirePiece(l, 40, 0.4))[0];
+        const n1 = nombres(await lirePiece(l, 40, 0, false, false, 0.6))[0];
         let gagnant = n1 === n0 ? n0 : null;
         if (!gagnant) {
-          const n2 = nombres(await lirePiece(l, 26, 0.35))[0];
+          const n2 = nombres(await lirePiece(l, 36, 0, false, false, 0, true))[0];
           gagnant = n2 && (n2 === n0 || n2 === n1) ? n2 : null;
         }
         if (gagnant) l.t = l.t.replace(n0, gagnant); else l.doute = true;
@@ -10624,15 +10661,33 @@ Format :
       await w.setParameters({ tessedit_char_whitelist: "" });
     }
     c.width = 0; piece.width = 0;
-    return interpreterTableauPoste(lus, debutIso);
+    diag.lisibles = lus.filter((l) => utile(l.t)).length / Math.max(1, lus.length);
+    const q = interpreterTableauPoste(lus, debutIso, diag);
+    if (q) q.lecteur = natif ? "vision" : "tesseract";
+    return q;
   }
   let tesseractCharge = null;
   function chargerTesseract() {
     if (window.Tesseract) return Promise.resolve();
     return (tesseractCharge ||= new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"; s.onload = ok; s.onerror = () => { tesseractCharge = null; ko(new Error("Le module de lecture n'a pas pu être chargé.")); }; document.head.appendChild(s); }));
   }
+  // Ce qu'il faut corriger pour une meilleure photo (mesuré sur la photo elle-même)
+  function conseilsPhoto(d) {
+    const c = [];
+    if (!d || !d.lignes) return c;
+    if (d.lumiere < 120) c.push({ grave: d.lumiere < 80, t: "Photo trop sombre : allumez ou approchez-vous d'une lumière (sans flash qui reflète)." });
+    if (d.nettete && d.nettete < 0.28) c.push({ grave: d.nettete < 0.22, t: "Photo floue : tenez le téléphone immobile et touchez l'écran sur la feuille pour faire la mise au point." });
+    if (d.texte && d.texte < 10) c.push({ grave: d.texte < 5, t: "Chiffres trop petits sur la photo : approchez-vous (la feuille doit remplir l'écran) et utilisez la photo originale, pas une capture d'écran." });
+    if (d.angle > 3) c.push({ grave: d.angle > 4.5, t: "Photo de biais : placez-vous bien en face de la feuille." });
+    if (d.sansDates) c.push({ grave: true, t: "Les dates en haut des colonnes ne sont pas lisibles : la rangée des dates (ex. « 29-nov ») doit être dans la photo." });
+    else if (d.jours && d.jours < 5) c.push({ grave: false, t: `Seulement ${d.jours} journée${d.jours > 1 ? "s" : ""} trouvée${d.jours > 1 ? "s" : ""} : prenez toute la largeur de la feuille, de la première à la dernière date.` });
+    if (d.lisibles !== undefined && d.lisibles < 0.35) c.push({ grave: d.lisibles < 0.2, t: "Beaucoup de cases illisibles : feuille à plat, bien éclairée, sans reflet ni ombre." });
+    return c;
+  }
   // Lecture d'une photo d'horaire, sur l'appareil : grille (case par case) ou liste (ligne par ligne)
   async function lireHoraire(canvas, debutIso, progres) {
+    const diag = {};
+    const avecConseils = (r) => ({ ...r, conseils: conseilsPhoto(diag) });
     await chargerTesseract();
     let w = null, echec;
     const erreur = new Promise((_, ko) => { echec = ko; setTimeout(() => ko(new Error("délai dépassé")), 300000); });
@@ -10640,8 +10695,8 @@ Format :
       w = await Promise.race([window.Tesseract.createWorker("fra", 1, { errorHandler: (e) => echec(new Error(String((e && e.message) || e))) }), erreur]);
       // horaire de poste en tableau (jours en colonnes, relèves, matricules, TS) : lu ligne par ligne
       try {
-        const t = await lireTableauPoste(canvas, debutIso, w, progres, erreur);
-        if (t && t.length >= 3) return { quarts: t, mode: "tableau" };
+        const t = await lireTableauPoste(canvas, debutIso, w, progres, erreur, diag);
+        if (t && t.length >= 3) return avecConseils({ quarts: t, mode: "tableau", lecteur: t.lecteur });
       } catch (e) { if (/délai/.test(String(e && e.message))) throw e; }
       if (progres) progres("Lecture de l'horaire…");
       await w.setParameters({ tessedit_pageseg_mode: "11", tessedit_char_whitelist: "" });
@@ -10664,17 +10719,25 @@ Format :
           const code = t === "TS" ? "X" : t.replace(/^JR$/, "J").replace(/^NT$/, "N");
           if (/^[JSNX]$/.test(code)) quarts.push({ jour: c.iso, debut: "", fin: "", code, matricule: r.mat, ts: false, auto: true });
         }
-        return { quarts, mode: "grille" };
+        return avecConseils({ quarts, mode: "grille" });
       }
       await w.setParameters({ tessedit_pageseg_mode: "3" });
       const b = await Promise.race([w.recognize(canvas), erreur]);
       const lignes = (b.data.lines || []).map((l) => ({ t: l.text, x: l.bbox.x0 / canvas.width, y: l.bbox.y0 / canvas.height, w: (l.bbox.x1 - l.bbox.x0) / canvas.width, h: (l.bbox.y1 - l.bbox.y0) / canvas.height }));
-      return { quarts: analyserHoraire(lignes, debutIso), mode: "liste" };
+      return avecConseils({ quarts: analyserHoraire(lignes, debutIso), mode: "liste" });
     } finally { if (w) w.terminate().catch(() => {}); }
   }
-  $("#pub-photo").addEventListener("click", () => $("#pub-photo-fichier").click());
+  function montrerConseilsPhoto(conseils, nb) {
+    const el = $("#pub-photo-conseils");
+    if (!conseils || !conseils.length) { el.hidden = true; el.innerHTML = ""; return; }
+    const grave = conseils.some((c) => c.grave);
+    el.className = "pub-conseils" + (grave ? " pub-conseils-grave" : "");
+    el.innerHTML = `<b>${grave ? "Reprenez la photo" : "Pour une lecture plus fiable"}${nb && grave ? " : la lecture risque d'avoir des erreurs" : ""}</b><ul>${conseils.map((c) => `<li>${esc(c.t)}</li>`).join("")}</ul>`;
+    el.hidden = false;
+  }
+  $("#pub-photo").addEventListener("click", () => { $("#pub-photo-conseils").hidden = true; $("#pub-photo-fichier").click(); });
   // Choisir une photo déjà prise (photothèque ou fichiers) : même lecture que la caméra
-  $("#pub-photo-galerie-btn").addEventListener("click", () => $("#pub-photo-galerie").click());
+  $("#pub-photo-galerie-btn").addEventListener("click", () => { $("#pub-photo-conseils").hidden = true; $("#pub-photo-galerie").click(); });
   $("#pub-photo-galerie").addEventListener("change", (e) => {
     if (!e.target.files || !e.target.files.length) return;
     const cible = $("#pub-photo-fichier"), dt = new DataTransfer(); dt.items.add(e.target.files[0]); cible.files = dt.files; e.target.value = "";
@@ -10691,7 +10754,8 @@ Format :
       canvas = await preparerPhoto(f, 4200); // un horaire a beaucoup de petits chiffres : pleine résolution
       const lu = await lireHoraire(canvas, $("#pub-debut").value || aujourdhuiISO(), (t) => (etatP.textContent = t));
       const qs = lu.quarts;
-      if (!qs.length) { etatP.textContent = "Aucun quart reconnu. Reprenez la photo bien à plat et éclairée, ou entrez les quarts à la main."; return; }
+      montrerConseilsPhoto(lu.conseils, qs.length);
+      if (!qs.length) { etatP.textContent = lu.conseils.length ? "Aucun quart reconnu : reprenez la photo en suivant les conseils ci-dessus." : "Aucun quart reconnu. Reprenez la photo bien à plat et éclairée, ou entrez les quarts à la main."; return; }
       const jours = qs.map((q) => q.jour).sort();
       $("#pub-debut").value = jours[0] < $("#pub-debut").value ? jours[0] : $("#pub-debut").value;
       if (jours[jours.length - 1] > $("#pub-fin").value) $("#pub-fin").value = jours[jours.length - 1];
@@ -10700,7 +10764,7 @@ Format :
       $$("tr", tb).forEach((tr) => { if (!$(".pq-mat", tr).value && !$(".pq-debut", tr).value && !$(".pq-ts", tr).checked) tr.remove(); });
       qs.forEach((q) => tb.appendChild(ligneQuartPub(q)));
       majComptePub();
-      etatP.textContent = `${qs.length} quart${qs.length > 1 ? "s" : ""} lu${qs.length > 1 ? "s" : ""} sur la photo (${lu.mode === "tableau" ? "horaire du poste en tableau" : lu.mode === "grille" ? "horaire en grille" : "horaire en liste"}, lignes surlignées). Vérifiez chaque ligne avant de publier${lu.mode === "grille" ? " et ajoutez les heures des quarts" : lu.mode === "tableau" ? ` : les matricules écrits à la main sont souvent mal lus${lu.quarts.some((q) => q.doute) ? `, et ${lu.quarts.filter((q) => q.doute).length} matricule(s) en orange sont incertains` : ""}` : ""}. La photo a été effacée.`;
+      etatP.textContent = `${qs.length} quart${qs.length > 1 ? "s" : ""} lu${qs.length > 1 ? "s" : ""} sur la photo (${lu.mode === "tableau" ? `horaire du poste en tableau, lu par ${lu.lecteur === "vision" ? "Vision d'Apple" : "le lecteur du navigateur"}` : lu.mode === "grille" ? "horaire en grille" : "horaire en liste"}, lignes surlignées). Vérifiez chaque ligne avant de publier${lu.mode === "grille" ? " et ajoutez les heures des quarts" : lu.mode === "tableau" ? ` : les matricules écrits à la main sont souvent mal lus${lu.quarts.some((q) => q.doute) ? `, et ${lu.quarts.filter((q) => q.doute).length} matricule(s) en orange sont incertains` : ""}` : ""}. La photo a été effacée.`;
     } catch (err) {
       etatP.textContent = "Lecture impossible : " + String((err && err.message) || err).replace(/^Error:\s*/, "") + ". Entrez les quarts à la main.";
     } finally {
