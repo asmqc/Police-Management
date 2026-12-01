@@ -3489,3 +3489,14 @@ html[data-theme="dark"] .hb-effacer:not(.hb-effacer-arme), html[data-style="nuit
 .pub-conseils ul { margin: 6px 0 0; padding-left: 18px; }
 .pub-conseils li + li { margin-top: 4px; }
 .pub-conseils-grave { background: color-mix(in srgb, #c0392b 12%, var(--surface)); border-color: color-mix(in srgb, #c0392b 45%, transparent); }
+
+/* Bêta Poste : page TS (agents) et supervision (sergents) */
+.hb-ts .hb-ts-compte { margin: 4px 0 8px; font-size: .88rem; color: var(--fg-doux); }
+.hb-ts .hb-gagne { color: #1e8a4c; }
+.hb-ts .hb-minscrire { width: 100%; }
+.hb-ts .hb-test { margin-top: 8px; font-size: .85rem; }
+.hb-ts .hb-test summary { cursor: pointer; color: var(--fg-doux); }
+.hb-supervision { margin-top: 18px; padding-top: 6px; border-top: 1px solid var(--ligne); }
+.hb-res .hb-ok { position: relative; padding-right: 76px; }
+.hb-ecarter { position: absolute; right: 0; top: 0; font: inherit; font-size: .78rem; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--ligne); background: var(--surface-2); color: var(--fg); cursor: pointer; }
+#hb-confirmer, #hb-annuler-conf { width: 100%; margin-top: 10px; }

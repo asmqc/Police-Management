@@ -9960,9 +9960,9 @@ Format :
      Lecture d'un horaire en photo, assignation aux patrouilleurs du poste selon le matricule, puis attribution du TS
      du jeudi 17 h (équité : le moins de TS obtenus ce mois-ci, puis ancienneté). Tout est simulé : rien n'est écrit
      dans l'horaire des collègues et aucune notification ne leur est envoyée. Gardé dans cette session seulement. */
-  const hb = { onglet: "horaire", membres: null, plan: null, ts: [], resultat: null };
+  const hb = { onglet: "horaire", membres: null, plan: null, ts: [], attribution: null };
   try { Object.assign(hb, JSON.parse(sessionStorage.getItem("pm-beta-poste") || "{}"), { membres: null }); } catch { /* facultatif */ }
-  const sauverBeta = () => { try { sessionStorage.setItem("pm-beta-poste", JSON.stringify({ onglet: hb.onglet, plan: hb.plan, ts: hb.ts, resultat: hb.resultat })); } catch { /* facultatif */ } };
+  const sauverBeta = () => { try { sessionStorage.setItem("pm-beta-poste", JSON.stringify({ onglet: hb.onglet, plan: hb.plan, ts: hb.ts, attribution: hb.attribution })); } catch { /* facultatif */ } };
   const normMat = (m) => String(m || "").trim().toUpperCase().replace(/^0+(?=\d)/, "");
   async function membresBeta() {
     if (hb.membres) return hb.membres;
@@ -9999,7 +9999,7 @@ Format :
     }
     hb.plan = { debut, fin, lu_le: new Date().toISOString(), agents: [...agents.values()].sort((a, b) => a.nom.localeCompare(b.nom)), inconnus: [...inconnus.entries()], quarts: quarts.filter((x) => !x.ts) };
     hb.ts = quarts.filter((x) => x.ts).map((q, i) => ({ id: `ts${i}-${q.jour}`, jour: q.jour, debut: q.debut, fin: q.fin, code: q.code || "X", places: Math.max(1, +q.places || 1), inscrits: [] }));
-    hb.resultat = null; hb.onglet = "horaire"; sauverBeta();
+    hb.attribution = null; hb.onglet = "horaire"; sauverBeta();
     rendreBeta();
     toast(`${hb.plan.agents.length} agent${hb.plan.agents.length > 1 ? "s" : ""} trouvé${hb.plan.agents.length > 1 ? "s" : ""}${hb.ts.length ? ` · ${hb.ts.length} TS offert${hb.ts.length > 1 ? "s" : ""}` : ""} (test)`);
   }
@@ -10019,7 +10019,7 @@ Format :
   }
 
   // Attribution du jeudi 17 h : équité (le moins de TS obtenus ce mois-ci), puis ancienneté, puis premier inscrit.
-  function attribuerTS(membres) {
+  function attribuerTS(membres, ecartes = {}) {
     const parId = new Map(membres.map((m) => [m.id, m]));
     const compte = new Map(membres.map((m) => [m.id, +m.ts_mois || 0]));
     const obtenus = new Map(); // TS déjà obtenus dans cette attribution, pour éviter deux TS en même temps
@@ -10029,14 +10029,15 @@ Format :
         const m = parId.get(id) || { id, nom: "?" };
         const regulier = ((hb.plan && hb.plan.agents.find((a) => a.id === id)) || { quarts: [] }).quarts.find((x) => chevauche(x, q));
         const autreTS = (obtenus.get(id) || []).find((x) => chevauche(x, q));
-        return { id, nom: nomAgent(m), ordre, rang: m.rang, n: compte.get(id) || 0, exclu: regulier ? `travaille déjà (${regulier.code} ${heuresTxt(regulier)})` : autreTS ? "a déjà un TS à ces heures" : "" };
+        const ecarte = (ecartes[q.id] || []).includes(id);
+        return { id, nom: nomAgent(m), ordre, rang: m.rang, n: compte.get(id) || 0, exclu: ecarte ? "écarté par le sergent" : regulier ? `travaille déjà (${regulier.code} ${heuresTxt(regulier)})` : autreTS ? "a déjà un TS à ces heures" : "" };
       });
       const admissibles = lignes.filter((l) => !l.exclu).sort((a, b) => a.n - b.n || (a.rang ?? 1e9) - (b.rang ?? 1e9) || a.ordre - b.ordre);
       const retenus = admissibles.slice(0, q.places);
       for (const r of retenus) { compte.set(r.id, (compte.get(r.id) || 0) + 1); obtenus.set(r.id, [...(obtenus.get(r.id) || []), q]); }
       const pourquoi = (l) => `${l.n} TS obtenu${l.n > 1 ? "s" : ""} ce mois-ci · ${l.rang ? `ancienneté : ${l.rang}${l.rang === 1 ? "er" : "e"}` : "ancienneté non inscrite"}`;
-      res.push({ q, retenus: retenus.map((l) => ({ nom: l.nom, raison: pourquoi(l) })),
-        autres: lignes.filter((l) => !retenus.includes(l)).map((l) => ({ nom: l.nom, raison: l.exclu || `${pourquoi(l)} · places déjà comblées` })),
+      res.push({ q, retenus: retenus.map((l) => ({ id: l.id, nom: l.nom, raison: pourquoi(l) })),
+        autres: lignes.filter((l) => !retenus.includes(l)).map((l) => ({ id: l.id, nom: l.nom, raison: l.exclu || `${pourquoi(l)} · places déjà comblées` })),
         manque: Math.max(0, q.places - retenus.length) });
     }
     return res;
@@ -10057,23 +10058,38 @@ Format :
         <p class="hb-action">✓ Serait ajouté à son horaire (${a.quarts.length} quart${a.quarts.length > 1 ? "s" : ""}${a.rotation ? ", ces journées remplacent sa rotation" : ""}).</p>
         <p class="hb-notif">Notification : « Votre horaire du ${esc(jourCourt(p.debut))} au ${esc(jourCourt(p.fin))} est maintenant dans Police Management. »</p>
       </article>`).join("")}`;
-    $("#hb-effacer").hidden = !p && !hb.ts.length && !hb.resultat;
+    $("#hb-effacer").hidden = !p && !hb.ts.length && !hb.attribution;
     $("#hb-statut").textContent = statutInscriptions();
     const membres = hb.ts.length ? await membresBeta() : [];
-    $("#hb-ts-liste").innerHTML = hb.ts.length ? hb.ts.map((q) => `<article class="panneau hb-ts" data-hb-q="${esc(q.id)}">
+    const moi = etat.profil && etat.profil.id, attr = hb.attribution || null, conf = attr && attr.confirme;
+    const nomDe = (id) => { const m = membres.find((x) => x.id === id); return m ? nomAgent(m) : id === moi ? "Vous" : "?"; };
+    const obtenu = (q, id) => conf && attr.prop.some((x) => x.q.id === q.id && x.retenus.some((l) => l.id === id));
+    // Page des agents : chaque TS offert, avec « M'inscrire »
+    $("#hb-ts-liste").innerHTML = hb.ts.length ? hb.ts.map((q) => {
+      const inscrit = q.inscrits.includes(moi);
+      return `<article class="panneau hb-ts" data-hb-q="${esc(q.id)}">
         <div class="hb-agent-tete"><b>${esc(jourLong(q.jour))}</b><small>${esc(heuresTxt(q))} · ${q.places} place${q.places > 1 ? "s" : ""}</small></div>
-        <div class="hb-inscrits">${q.inscrits.length ? q.inscrits.map((id) => { const m = membres.find((x) => x.id === id); return `<span class="hb-chip">${esc(m ? nomAgent(m) : "?")}<button type="button" data-hb-retirer="${esc(id)}" aria-label="Retirer">✕</button></span>`; }).join("") : `<small class="aide">Aucun inscrit.</small>`}</div>
-        <select data-hb-inscrire aria-label="Inscrire un agent (test)"><option value="">+ Inscrire un agent (test)</option>${membres.filter((m) => !q.inscrits.includes(m.id)).map((m) => `<option value="${esc(m.id)}">${esc(nomAgent(m))}</option>`).join("")}</select>
-      </article>`).join("") : `<p class="vide">Aucun TS offert. Dans la photo lue, cochez « TS » sur les quarts offerts au poste.</p>`;
-    $("#hb-attribuer").hidden = !hb.ts.some((q) => q.inscrits.length);
-    const r = hb.resultat;
-    $("#hb-attribution").innerHTML = !r ? "" : `<h3 class="intertitre">Résultat de l'attribution (test)</h3>` + r.map((x) => `<article class="panneau hb-res">
+        <p class="hb-ts-compte">${q.inscrits.length} inscrit${q.inscrits.length > 1 ? "s" : ""}${conf ? (obtenu(q, moi) ? ` · <b class="hb-gagne">vous avez obtenu ce TS</b>` : inscrit ? " · votre inscription n'a pas été retenue" : "") : ""}</p>
+        ${conf ? "" : `<button type="button" class="${inscrit ? "btn-secondaire" : "btn-principal"} hb-minscrire" data-hb-moi="${inscrit ? "retirer" : "inscrire"}">${inscrit ? "Me retirer" : "M'inscrire"}</button>`}
+        <details class="hb-test"><summary>Inscrits (${q.inscrits.length}) · ajouter des collègues pour le test</summary>
+          <div class="hb-inscrits">${q.inscrits.length ? q.inscrits.map((id) => `<span class="hb-chip">${esc(nomDe(id))}${conf ? "" : `<button type="button" data-hb-retirer="${esc(id)}" aria-label="Retirer">✕</button>`}</span>`).join("") : `<small class="aide">Aucun inscrit.</small>`}</div>
+          ${conf ? "" : `<select data-hb-inscrire aria-label="Inscrire un agent (test)"><option value="">+ Inscrire un agent (test)</option>${membres.filter((m) => !q.inscrits.includes(m.id)).map((m) => `<option value="${esc(m.id)}">${esc(nomAgent(m))}</option>`).join("")}</select>`}
+        </details>
+      </article>`; }).join("") : `<p class="vide">Aucun TS offert. Les cases « TS » vides de l'horaire lu apparaissent ici.</p>`;
+    // Supervision : réservée aux sergents du poste (et à l'administrateur)
+    const sergent = estAdmin() || /sergent/i.test((etat.profil && etat.profil.grade) || "");
+    const ferme = hb.plan && new Date() >= finInscriptions();
+    $("#hb-attribuer").hidden = !sergent || !!attr || !hb.ts.some((q) => q.inscrits.length);
+    $("#hb-attribuer").textContent = ferme ? "Voir la proposition de jeudi 17 h" : "Voir la proposition maintenant (test : sans attendre jeudi 17 h)";
+    $("#hb-supervision").hidden = !sergent || !hb.ts.length;
+    $("#hb-attribution").innerHTML = !attr ? "" : `<h3 class="intertitre">${conf ? "Attribution confirmée" : "Proposition de l'app"}</h3>
+      <p class="aide">${conf ? `Confirmée par ${esc(attr.confirme.par)} le ${esc(new Date(attr.confirme.le).toLocaleString("fr-CA", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }))}. Les agents seraient avisés et le TS ajouté à leur horaire (test : rien n'est envoyé).` : "Règle : le moins de TS obtenus ce mois-ci, puis l'ancienneté. Vérifiez, écartez au besoin un agent (le suivant prend sa place), puis confirmez."}</p>` + attr.prop.map((x) => `<article class="panneau hb-res" data-hb-res="${esc(x.q.id)}">
         <div class="hb-agent-tete"><b>${esc(jourLong(x.q.jour))}</b><small>${esc(heuresTxt(x.q))}</small></div>
-        ${x.retenus.map((l) => `<p class="hb-ok">✓ <b>${esc(l.nom)}</b> obtient le TS<small>${esc(l.raison)}</small></p>`).join("")}
+        ${x.retenus.map((l) => `<p class="hb-ok">✓ <b>${esc(l.nom)}</b> obtient le TS<small>${esc(l.raison)}</small>${conf ? "" : `<button type="button" class="hb-ecarter" data-hb-ecarter="${esc(l.id)}">Écarter</button>`}</p>`).join("")}
         ${x.autres.map((l) => `<p class="hb-non">✕ ${esc(l.nom)}<small>${esc(l.raison)}</small></p>`).join("")}
         ${x.manque ? `<p class="hb-alerte">${x.manque} place${x.manque > 1 ? "s" : ""} encore libre${x.manque > 1 ? "s" : ""} : personne d'autre d'admissible.</p>` : ""}
-        <p class="hb-notif">Notifications : « Vous avez obtenu le TS du ${esc(jourLong(x.q.jour))}. Il est ajouté à votre horaire. » aux agents retenus, « Votre inscription n'a pas été retenue. » aux autres.</p>
-      </article>`).join("");
+        ${conf ? `<p class="hb-notif">Avis : « Vous avez obtenu le TS du ${esc(jourLong(x.q.jour))}. Il est ajouté à votre horaire. » aux retenus, « Votre inscription n'a pas été retenue. » aux autres.</p>` : ""}
+      </article>`).join("") + (conf ? `<button type="button" class="btn-secondaire" id="hb-annuler-conf">Annuler la confirmation (test)</button>` : `<button type="button" class="btn-principal" id="hb-confirmer">Confirmer et aviser les agents (test)</button>`);
   }
   $$("[data-hb]").forEach((b) => b.addEventListener("click", () => { hb.onglet = b.dataset.hb; sauverBeta(); rendreBeta(); }));
   $("#hb-photo").addEventListener("click", () => {
@@ -10083,12 +10099,18 @@ Format :
   $("#hb-ts-liste").addEventListener("change", (e) => {
     const s2 = e.target.closest("[data-hb-inscrire]"); if (!s2 || !s2.value) return;
     const q = hb.ts.find((x) => x.id === s2.closest("[data-hb-q]").dataset.hbQ); if (q && !q.inscrits.includes(s2.value)) q.inscrits.push(s2.value);
-    hb.resultat = null; sauverBeta(); rendreBeta();
+    hb.attribution = null; sauverBeta(); rendreBeta();
   });
   $("#hb-ts-liste").addEventListener("click", (e) => {
+    const mi = e.target.closest("[data-hb-moi]");
+    if (mi) {
+      const q = hb.ts.find((x) => x.id === mi.closest("[data-hb-q]").dataset.hbQ), moi = etat.profil && etat.profil.id;
+      if (q && moi) q.inscrits = mi.dataset.hbMoi === "inscrire" ? [...q.inscrits.filter((id) => id !== moi), moi] : q.inscrits.filter((id) => id !== moi);
+      hb.attribution = null; sauverBeta(); rendreBeta(); return;
+    }
     const b = e.target.closest("[data-hb-retirer]"); if (!b) return;
     const q = hb.ts.find((x) => x.id === b.closest("[data-hb-q]").dataset.hbQ); if (q) q.inscrits = q.inscrits.filter((id) => id !== b.dataset.hbRetirer);
-    hb.resultat = null; sauverBeta(); rendreBeta();
+    hb.attribution = null; sauverBeta(); rendreBeta();
   });
   // Tout effacer : l'horaire lu, les TS, les inscriptions et l'attribution (deux touchers, pour éviter un effacement par erreur)
   let effacerArme = 0;
@@ -10096,13 +10118,24 @@ Format :
     const b = $("#hb-effacer");
     if (Date.now() - effacerArme > 4000) { effacerArme = Date.now(); b.textContent = "Touchez encore pour tout effacer"; b.classList.add("hb-effacer-arme"); setTimeout(() => { if (Date.now() - effacerArme >= 4000) { b.textContent = "Tout effacer"; b.classList.remove("hb-effacer-arme"); } }, 4100); return; }
     effacerArme = 0; b.textContent = "Tout effacer"; b.classList.remove("hb-effacer-arme");
-    hb.plan = null; hb.ts = []; hb.resultat = null; hb.onglet = "horaire";
+    hb.plan = null; hb.ts = []; hb.attribution = null; hb.onglet = "horaire";
     try { sessionStorage.removeItem("pm-beta-poste"); } catch { /* facultatif */ }
     rendreBeta(); toast("Horaire du poste et TS effacés.");
   });
+  const proposer = async () => { hb.attribution = { prop: attribuerTS(await membresBeta(), (hb.attribution && hb.attribution.ecartes) || {}), ecartes: (hb.attribution && hb.attribution.ecartes) || {}, confirme: null }; sauverBeta(); await rendreBeta(); };
   $("#hb-attribuer").addEventListener("click", async () => {
-    hb.resultat = attribuerTS(await membresBeta()); sauverBeta(); rendreBeta();
+    hb.attribution = null; await proposer();
     setTimeout(() => $("#hb-attribution").scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  });
+  $("#hb-attribution").addEventListener("click", async (e) => {
+    const ec = e.target.closest("[data-hb-ecarter]");
+    if (ec && hb.attribution) { const qid = ec.closest("[data-hb-res]").dataset.hbRes; (hb.attribution.ecartes[qid] ||= []).push(ec.dataset.hbEcarter); await proposer(); return; }
+    if (e.target.closest("#hb-confirmer") && hb.attribution) {
+      const p = etat.profil || {};
+      hb.attribution.confirme = { par: [p.grade, p.prenom, p.nom].filter(Boolean).join(" ") || "le sergent", le: new Date().toISOString() };
+      sauverBeta(); rendreBeta(); toast("Attribution confirmée (test : aucun avis envoyé).");
+    }
+    if (e.target.closest("#hb-annuler-conf") && hb.attribution) { hb.attribution.confirme = null; sauverBeta(); rendreBeta(); }
   });
   $("#pub-heures-ok").addEventListener("click", () => {
     let n = 0;
