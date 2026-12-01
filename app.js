@@ -9936,6 +9936,7 @@ Format :
       <td><input type="number" class="pq-places" min="1" max="20" value="${q.places || 1}" ${q.ts ? "" : "disabled"}></td>
       <td><button type="button" class="btn-icone pq-suppr" aria-label="Retirer ce quart">✕</button></td>`;
     if (q.auto) { tr.classList.add("ct-auto-ligne"); tr.dataset.lu = q.matricule || ""; }
+    if (q.doute) { tr.classList.add("pq-doute"); tr.dataset.doute = "1"; $(".pq-mat", tr).title = "Lecture incertaine : vérifiez ce matricule"; }
     return tr;
   }
   function majComptePub() { const n = $$("#pub-table tbody tr").length; $("#pub-compte").textContent = `${n} quart${n > 1 ? "s" : ""}`; }
@@ -9993,7 +9994,7 @@ Format :
       if (!m && q.auto && (m = proche(q.matricule))) approx = true;
       if (!m) { inconnus.set(q.matricule, (inconnus.get(q.matricule) || 0) + 1); continue; }
       if (!agents.has(m.id)) agents.set(m.id, { id: m.id, nom: nomAgent(m), matricule: m.matricule, rotation: m.rotation, quarts: [] });
-      agents.get(m.id).quarts.push({ jour: q.jour, code: q.code, debut: q.debut, fin: q.fin, ...(approx ? { lu: q.matricule } : {}) });
+      agents.get(m.id).quarts.push({ jour: q.jour, code: q.code, debut: q.debut, fin: q.fin, ...(approx || q.doute ? { lu: q.matricule } : {}) });
     }
     hb.plan = { debut, fin, lu_le: new Date().toISOString(), agents: [...agents.values()].sort((a, b) => a.nom.localeCompare(b.nom)), inconnus: [...inconnus.entries()], quarts: quarts.filter((x) => !x.ts) };
     hb.ts = quarts.filter((x) => x.ts).map((q, i) => ({ id: `ts${i}-${q.jour}`, jour: q.jour, debut: q.debut, fin: q.fin, code: q.code || "X", places: Math.max(1, +q.places || 1), inscrits: [] }));
@@ -10055,6 +10056,7 @@ Format :
         <p class="hb-action">✓ Serait ajouté à son horaire (${a.quarts.length} quart${a.quarts.length > 1 ? "s" : ""}${a.rotation ? ", ces journées remplacent sa rotation" : ""}).</p>
         <p class="hb-notif">Notification : « Votre horaire du ${esc(jourCourt(p.debut))} au ${esc(jourCourt(p.fin))} est maintenant dans Police Management. »</p>
       </article>`).join("")}`;
+    $("#hb-effacer").hidden = !p && !hb.ts.length && !hb.resultat;
     $("#hb-statut").textContent = statutInscriptions();
     const membres = hb.ts.length ? await membresBeta() : [];
     $("#hb-ts-liste").innerHTML = hb.ts.length ? hb.ts.map((q) => `<article class="panneau hb-ts" data-hb-q="${esc(q.id)}">
@@ -10086,6 +10088,16 @@ Format :
     const b = e.target.closest("[data-hb-retirer]"); if (!b) return;
     const q = hb.ts.find((x) => x.id === b.closest("[data-hb-q]").dataset.hbQ); if (q) q.inscrits = q.inscrits.filter((id) => id !== b.dataset.hbRetirer);
     hb.resultat = null; sauverBeta(); rendreBeta();
+  });
+  // Tout effacer : l'horaire lu, les TS, les inscriptions et l'attribution (deux touchers, pour éviter un effacement par erreur)
+  let effacerArme = 0;
+  $("#hb-effacer").addEventListener("click", () => {
+    const b = $("#hb-effacer");
+    if (Date.now() - effacerArme > 4000) { effacerArme = Date.now(); b.textContent = "Touchez encore pour tout effacer"; b.classList.add("hb-effacer-arme"); setTimeout(() => { if (Date.now() - effacerArme >= 4000) { b.textContent = "Tout effacer"; b.classList.remove("hb-effacer-arme"); } }, 4100); return; }
+    effacerArme = 0; b.textContent = "Tout effacer"; b.classList.remove("hb-effacer-arme");
+    hb.plan = null; hb.ts = []; hb.resultat = null; hb.onglet = "horaire";
+    try { sessionStorage.removeItem("pm-beta-poste"); } catch { /* facultatif */ }
+    rendreBeta(); toast("Horaire du poste et TS effacés.");
   });
   $("#hb-attribuer").addEventListener("click", async () => {
     hb.resultat = attribuerTS(await membresBeta()); sauverBeta(); rendreBeta();
@@ -10121,7 +10133,7 @@ Format :
     const quarts = [];
     for (const tr of $$("#pub-table tbody tr")) {
       const q = { jour: $(".pq-jour", tr).value, debut: $(".pq-debut", tr).value, fin: $(".pq-fin", tr).value, code: $(".pq-code", tr).value.trim().toUpperCase(), matricule: $(".pq-mat", tr).value.trim(), ts: $(".pq-ts", tr).checked, places: +$(".pq-places", tr).value || 1 };
-      if (tr.dataset.lu && tr.dataset.lu === q.matricule) q.auto = true; // lu sur la photo, pas retouché
+      if (tr.dataset.lu && tr.dataset.lu === q.matricule) { q.auto = true; if (tr.dataset.doute) q.doute = true; } // lu sur la photo, pas retouché
       if (!q.jour) return toast("Chaque quart doit avoir une date.");
       if (q.jour < debut || q.jour > fin) return toast(`Le quart du ${q.jour} est hors de la période.`);
       if (!/^[A-Z]{1,3}$/.test(q.code)) return toast(`Code invalide pour le quart du ${q.jour}.`);
@@ -10132,7 +10144,7 @@ Format :
     if (!quarts.length) return toast("Ajoutez au moins un quart.");
     if (pubBeta) { $("#pub-voile").hidden = true; return betaAssigner(quarts, debut, fin); } // bêta : simulation seulement
     $("#pub-ok").disabled = true;
-    const { error } = await sb.rpc("horaire_poste_publier", { p_debut: debut, p_fin: fin, p_titre: $("#pub-titre").value, p_quarts: quarts.map(({ auto, ...q }) => q) });
+    const { error } = await sb.rpc("horaire_poste_publier", { p_debut: debut, p_fin: fin, p_titre: $("#pub-titre").value, p_quarts: quarts.map(({ auto, doute, ...q }) => q) });
     $("#pub-ok").disabled = false;
     if (error) return toast(traduireErreur(error));
     $("#pub-voile").hidden = true;
@@ -10503,7 +10515,7 @@ Format :
           if (mat && (/^0+$/.test(mat) || (mat.length === 4 && ((m.n.match(/\d/g) || []).length > 4 || /[:\-–]/.test(m.n))))) mat = undefined;
           if (estTS(m) && !mat) { const k = d + "-" + f; offerts.set(k, { jour: c.iso, debut: d, fin: f, code: "X", ts: true, places: ((offerts.get(k) || {}).places || 0) + 1, auto: true }); continue; }
           if (!mat) continue;
-          quarts.push({ jour: c.iso, debut: d, fin: f, code: estTS(m) ? "X" : code, matricule: mat, ts: false, auto: true });
+          quarts.push({ jour: c.iso, debut: d, fin: f, code: estTS(m) ? "X" : code, matricule: mat, ts: false, auto: true, ...(m.doute ? { doute: true } : {}) });
         }
         quarts.push(...offerts.values());
       }
@@ -10536,6 +10548,19 @@ Format :
     await w.setParameters({ tessedit_pageseg_mode: "7", tessedit_char_whitelist: "" });
     // chaque ligne est découpée dans la photo redressée, agrandie, puis le fond coloré est retiré
     const piece = document.createElement("canvas"), pctx = piece.getContext("2d", { willReadFrequently: true });
+    // moteur de lecture : Vision d'Apple dans l'app iPhone (le plus fiable), sinon Tesseract
+    let natif = !!(pontNatifRegistre && etat.profil && etat.profil.id);
+    const lireMoteur = async () => {
+      if (natif) {
+        try {
+          const r = await Promise.race([appelRegistre("lireTexte", { image: piece.toDataURL("image/jpeg", 0.92).split(",")[1] }), erreur]);
+          const ls = Array.isArray(r) ? r : [];
+          return ls.slice().sort((u, v) => (u.x || 0) - (v.x || 0)).map((x) => x.t || "").join(" ").replace(/\s+/g, " ").trim();
+        } catch { natif = false; } // pas offert ici (ancienne app, registre fermé) : Tesseract
+      }
+      const { data } = await Promise.race([w.recognize(piece), erreur]);
+      return (data.text || "").replace(/\s+/g, " ").trim();
+    };
     const lirePiece = async (l, hauteur, noir, otsu, flou) => {
       // seulement les rangées de la ligne de texte (les traits au-dessus et au-dessous restent dehors), marges blanches
       const z = Math.max(1, Math.min(4, hauteur / l.h)), padX = Math.round(l.h * 0.4);
@@ -10560,16 +10585,14 @@ Format :
         for (let i = 0; i < 256; i++) { wB += hist[i]; if (!wB) continue; const wF = tot - wB; if (!wF) break; sB += i * hist[i]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2; if (v > best) { best = v; seuil = i; } }
         for (let o = 0; o < d.length; o += 4) { const g = (d[o] + d[o + 1] + d[o + 2]) / 3 > seuil ? 255 : 0; d[o] = d[o + 1] = d[o + 2] = g; d[o + 3] = 255; }
         pctx.putImageData(im, 0, 0);
-        const r0 = await Promise.race([w.recognize(piece), erreur]);
-        return (r0.data.text || "").replace(/\s+/g, " ").trim();
+        return lireMoteur();
       }
       for (let o = 0; o < d.length; o += 4) {
         const v = (d[o] + d[o + 1] + d[o + 2]) / 3 / fond, g = Math.max(0, Math.min(255, ((v - noir) / (0.92 - noir)) * 255));
         d[o] = d[o + 1] = d[o + 2] = g; d[o + 3] = 255;
       }
       pctx.putImageData(im, 0, 0);
-      const { data } = await Promise.race([w.recognize(piece), erreur]);
-      return (data.text || "").replace(/\s+/g, " ").trim();
+      return lireMoteur();
     };
     // une ligne illisible est relue autrement (taille et contraste différents)
     const utile = (t) => /\d{4,5}|\d\s?[h:]\s?\d|^\W{0,2}t\s?s\b|\d{1,2}\s?-\s?[a-z]{3}|min|tention|ffecti/i.test(t);
@@ -10577,9 +10600,28 @@ Format :
     for (let i = 0; i < lignes.length; i++) {
       const l = lignes[i];
       if (progres && i % 5 === 0) progres(`Lecture de l'horaire : ${Math.round((i / lignes.length) * 100)} %`);
-      let t = await lirePiece(l, 32, 0.3);
+      let t = await lirePiece(l, natif ? 48 : 32, 0.3);
       for (const [hh, nn, ot, fl] of [[24, 0.45], [32, 0, true], [40, 0.2], [40, 0, true, true]]) { if (utile(t)) break; const t2 = await lirePiece(l, hh, nn, ot, fl); if (utile(t2)) t = t2; }
       lus.push({ ...l, t });
+    }
+    // Tesseract : chaque matricule est relu deux autres fois (tailles et contrastes différents, chiffres seulement);
+    // on garde la lecture majoritaire. Sans majorité, la ligne est marquée « à vérifier ».
+    const nombres = (t) => (t.replace(/\d{1,2}\s?[:.h]\s?\d{0,2}/g, " ").match(/\d{4,5}/g) || []);
+    const aRevoir = natif ? [] : lus.filter((l) => nombres(l.t).length === 1);
+    if (aRevoir.length) {
+      await w.setParameters({ tessedit_char_whitelist: "0123456789 SRPEMUTFOAsrpemutfoah:-" });
+      for (let i = 0; i < aRevoir.length; i++) {
+        const l = aRevoir[i], n0 = nombres(l.t)[0];
+        if (progres && i % 5 === 0) progres(`Vérification des matricules : ${Math.round((i / aRevoir.length) * 100)} %`);
+        const n1 = nombres(await lirePiece(l, 40, 0.4))[0];
+        let gagnant = n1 === n0 ? n0 : null;
+        if (!gagnant) {
+          const n2 = nombres(await lirePiece(l, 26, 0.35))[0];
+          gagnant = n2 && (n2 === n0 || n2 === n1) ? n2 : null;
+        }
+        if (gagnant) l.t = l.t.replace(n0, gagnant); else l.doute = true;
+      }
+      await w.setParameters({ tessedit_char_whitelist: "" });
     }
     c.width = 0; piece.width = 0;
     return interpreterTableauPoste(lus, debutIso);
@@ -10658,7 +10700,7 @@ Format :
       $$("tr", tb).forEach((tr) => { if (!$(".pq-mat", tr).value && !$(".pq-debut", tr).value && !$(".pq-ts", tr).checked) tr.remove(); });
       qs.forEach((q) => tb.appendChild(ligneQuartPub(q)));
       majComptePub();
-      etatP.textContent = `${qs.length} quart${qs.length > 1 ? "s" : ""} lu${qs.length > 1 ? "s" : ""} sur la photo (${lu.mode === "tableau" ? "horaire du poste en tableau" : lu.mode === "grille" ? "horaire en grille" : "horaire en liste"}, lignes surlignées). Vérifiez chaque ligne avant de publier${lu.mode === "grille" ? " et ajoutez les heures des quarts" : lu.mode === "tableau" ? " : les matricules écrits à la main sont souvent mal lus" : ""}. La photo a été effacée.`;
+      etatP.textContent = `${qs.length} quart${qs.length > 1 ? "s" : ""} lu${qs.length > 1 ? "s" : ""} sur la photo (${lu.mode === "tableau" ? "horaire du poste en tableau" : lu.mode === "grille" ? "horaire en grille" : "horaire en liste"}, lignes surlignées). Vérifiez chaque ligne avant de publier${lu.mode === "grille" ? " et ajoutez les heures des quarts" : lu.mode === "tableau" ? ` : les matricules écrits à la main sont souvent mal lus${lu.quarts.some((q) => q.doute) ? `, et ${lu.quarts.filter((q) => q.doute).length} matricule(s) en orange sont incertains` : ""}` : ""}. La photo a été effacée.`;
     } catch (err) {
       etatP.textContent = "Lecture impossible : " + String((err && err.message) || err).replace(/^Error:\s*/, "") + ". Entrez les quarts à la main.";
     } finally {
