@@ -2499,6 +2499,8 @@ html[data-style="nuit"] :is(.site-appareil, .site-appareil-large) { filter: gray
 .pub-table .pq-jour { min-width: 132px; } .pub-table :is(.pq-debut, .pq-fin) { min-width: 86px; } .pub-table .pq-code { width: 52px; text-transform: uppercase; } .pub-table .pq-mat { min-width: 80px; } .pub-table .pq-places { width: 56px; }
 .pub-table .pq-ts { width: 20px; height: 20px; }
 .pub-table tr.ct-auto-ligne td { background: color-mix(in srgb, var(--ambre-vif) 10%, transparent); }
+.pub-table tr.pq-doute .pq-mat { outline: 2px solid #e07a00; outline-offset: -2px; color: #b25a00; font-weight: 700; }
+html[data-theme="dark"] .pub-table tr.pq-doute .pq-mat, html[data-style="nuit"] .pub-table tr.pq-doute .pq-mat { color: #ffb25a; }
 .hp-jour.vide { padding: 8px 12px; display: flex; justify-content: space-between; align-items: baseline; opacity: .75; }
 .hp-jour.vide h4 { margin: 0; font-weight: 600; }
 .hp-jour.vide small { color: var(--fg-doux); }
@@ -3476,3 +3478,8 @@ html[data-theme="dark"] .hb-quarts .hb-lu, html[data-style="nuit"] .hb-quarts .h
 .photo-choix { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .photo-choix .ct-photo { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding-inline: 8px; font-size: .9rem; white-space: nowrap; }
 .photo-choix .ct-photo svg { flex: none; }
+
+/* Bêta Poste : tout effacer */
+.hb-effacer { display: block; width: 100%; margin: 18px 0 4px; color: #c0392b; border-color: color-mix(in srgb, #c0392b 40%, transparent); }
+.hb-effacer.hb-effacer-arme { background: #c0392b; color: #fff; border-color: #c0392b; }
+html[data-theme="dark"] .hb-effacer:not(.hb-effacer-arme), html[data-style="nuit"] .hb-effacer:not(.hb-effacer-arme) { color: #ff8a7a; }
