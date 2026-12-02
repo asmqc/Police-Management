@@ -7302,15 +7302,16 @@ Format :
   $("#mc-inv-partager").addEventListener("click", async () => {
     const url = await lienInvitation(); if (!url) return;
     const texte = "Je t'invite sur Police Management, l'outil de poche des policiers du Québec (horaire, paie, lois, carte). Ta demande d'accès sera vérifiée par l'administrateur.";
-    if (navigator.share) { try { await navigator.share({ title: "Police Management", text: texte, url }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
-    try { await navigator.clipboard.writeText(`${texte} ${url}`); toast("Lien copié. Collez-le dans un message à votre collègue."); } catch { $("#mc-inv-etat").textContent = url; }
+    if (navigator.share) { try { await navigator.share({ title: "Police Management", text: texte, url }); sb.rpc("noter_partage").then(() => {}, () => {}); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+    try { await navigator.clipboard.writeText(`${texte} ${url}`); sb.rpc("noter_partage").then(() => {}, () => {}); toast("Lien copié. Collez-le dans un message à votre collègue."); } catch { $("#mc-inv-etat").textContent = url; }
   });
   // Accueil : partager l'app (lien d'invitation personnel) et mois gratuits gagnés
   $("#ac-parrain-partager").addEventListener("click", async () => {
     const url = await lienInvitation(); if (!url) return;
     const texte = "Je t'invite sur Police Management, l'app de poche des policiers du Québec : horaire, paie, temps supplémentaire, lois, carte. Inscris-toi avec ce lien (ta demande sera vérifiée).";
-    if (navigator.share) { try { await navigator.share({ title: "Police Management", text: texte, url }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
-    try { await navigator.clipboard.writeText(`${texte} ${url}`); toast("Lien copié. Collez-le dans un message à vos amis policiers."); } catch { toast(url); }
+    const noter = () => sb.rpc("noter_partage").then(() => {}, () => {});
+    if (navigator.share) { try { await navigator.share({ title: "Police Management", text: texte, url }); noter(); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+    try { await navigator.clipboard.writeText(`${texte} ${url}`); noter(); toast("Lien copié. Collez-le dans un message à vos amis policiers."); } catch { toast(url); }
   });
   async function majParrainage() {
     const el = $("#ac-parrain-compte");
@@ -10880,6 +10881,21 @@ Format :
     $("#nb-inactif").textContent = vus.filter(inactif).length;
     const nonConfirme = (p) => !p.courriel_verifie_le && (p.statut === "approuve" || p.statut === "en_attente");
     $("#nb-non-confirme").textContent = vus.filter(nonConfirme).length;
+    // Partages de l'app : qui a partagé, combien de collègues inscrits ou approuvés, mois gratuits gagnés
+    const { data: parr } = await sb.rpc("admin_parrainages");
+    $("#nb-partages").textContent = (parr || []).length;
+    if (filtreAdmin === "partages") {
+      const st = { approuve: "approuvé", en_attente: "en attente", refuse: "refusé", bloque: "bloqué" };
+      el.innerHTML = (parr || []).length ? `<p class="aide">Membres qui ont touché « Partager à mes amis policiers » ou dont un collègue s'est inscrit avec leur lien. 1 mois gratuit par collègue approuvé (maximum 12), à appliquer quand l'app deviendra payante.</p>` + parr.map((x) => `<div class="demande parrainage">
+          <div><h4>${esc(x.nom)}</h4>
+            <div class="meta"><span>${esc(x.corps || "—")}${x.unite ? " · " + esc(x.unite) : ""}</span>
+              <span>Partagé <b>${x.partages}</b> fois${x.dernier_partage_le ? ` · dernier le ${esc(new Date(x.dernier_partage_le).toLocaleDateString("fr-CA", { day: "numeric", month: "long" }))}` : ""}</span>
+              <span><b>${x.approuves}</b> approuvé${x.approuves > 1 ? "s" : ""} · <b>${x.en_attente}</b> en attente</span>
+              <span class="parr-mois"><b>${x.mois}</b> mois gratuit${x.mois > 1 ? "s" : ""}</span></div>
+            ${x.filleuls.length ? `<p class="parr-filleuls">Invités : ${x.filleuls.map((f) => `${esc(f.nom)} (${esc(st[f.statut] || f.statut)})`).join(", ")}</p>` : ""}
+          </div></div>`).join("") : `<p class="vide">Personne n'a encore partagé l'app.</p>`;
+      return;
+    }
     // Trié par corps de police, puis du plus récent au plus ancien
     const liste = vus.filter((p) => (filtreAdmin === "non_confirme" ? nonConfirme(p) : filtreAdmin === "inactif" ? inactif(p) : p.statut === filtreAdmin))
       .sort((x, y) => corpsDe(x).localeCompare(corpsDe(y), "fr") || String(y.cree_le).localeCompare(String(x.cree_le)));
