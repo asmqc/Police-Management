@@ -3509,3 +3509,8 @@ html[data-theme="dark"] .ac-parrain-ico, html[data-style="nuit"] .ac-parrain-ico
 .ac-parrain-txt p { margin: 0; font-size: .88rem; color: var(--fg-doux); line-height: 1.4; }
 .ac-parrain-txt .ac-parrain-compte { margin-top: 6px; color: var(--fg); }
 .ac-parrain-btn { grid-column: 1 / -1; width: 100%; margin-top: 10px; }
+
+/* Administration : partages de l'app */
+.demande.parrainage .parr-mois b { color: #9a7a10; }
+html[data-theme="dark"] .demande.parrainage .parr-mois b, html[data-style="nuit"] .demande.parrainage .parr-mois b { color: #e8c55a; }
+.demande.parrainage .parr-filleuls { margin: 6px 0 0; font-size: .85rem; color: var(--fg-doux); }
