@@ -3500,3 +3500,12 @@ html[data-theme="dark"] .hb-effacer:not(.hb-effacer-arme), html[data-style="nuit
 .hb-res .hb-ok { position: relative; padding-right: 76px; }
 .hb-ecarter { position: absolute; right: 0; top: 0; font: inherit; font-size: .78rem; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--ligne); background: var(--surface-2); color: var(--fg); cursor: pointer; }
 #hb-confirmer, #hb-annuler-conf { width: 100%; margin-top: 10px; }
+
+/* Accueil : partager l'app, mois gratuits */
+.ac-parrain { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-items: start; padding: 16px; border-radius: var(--r); background: var(--surface); border: 1px solid color-mix(in srgb, #C9A227 45%, transparent); box-shadow: var(--ombre-carte); }
+.ac-parrain-ico { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: color-mix(in srgb, #C9A227 18%, transparent); color: #9a7a10; }
+html[data-theme="dark"] .ac-parrain-ico, html[data-style="nuit"] .ac-parrain-ico { color: #e8c55a; }
+.ac-parrain-txt h3 { margin: 2px 0 4px; font-size: 1.02rem; }
+.ac-parrain-txt p { margin: 0; font-size: .88rem; color: var(--fg-doux); line-height: 1.4; }
+.ac-parrain-txt .ac-parrain-compte { margin-top: 6px; color: var(--fg); }
+.ac-parrain-btn { grid-column: 1 / -1; width: 100%; margin-top: 10px; }

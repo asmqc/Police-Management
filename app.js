@@ -2795,6 +2795,7 @@ Question : ${question}
   $$("#pop-rabais a").forEach((x) => x.addEventListener("click", () => setTimeout(fermerPopRabais, 300)));
   $("#pop-rabais").addEventListener("click", (e) => { if (e.target.id === "pop-rabais") fermerPopRabais(); });
   async function initAccueil() {
+    majParrainage();
     planifierPopRabais();
     const p = etat.profil;
     // Fiche de service : grade et nom, corps et poste, date et heure
@@ -7304,6 +7305,23 @@ Format :
     if (navigator.share) { try { await navigator.share({ title: "Police Management", text: texte, url }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
     try { await navigator.clipboard.writeText(`${texte} ${url}`); toast("Lien copié. Collez-le dans un message à votre collègue."); } catch { $("#mc-inv-etat").textContent = url; }
   });
+  // Accueil : partager l'app (lien d'invitation personnel) et mois gratuits gagnés
+  $("#ac-parrain-partager").addEventListener("click", async () => {
+    const url = await lienInvitation(); if (!url) return;
+    const texte = "Je t'invite sur Police Management, l'app de poche des policiers du Québec : horaire, paie, temps supplémentaire, lois, carte. Inscris-toi avec ce lien (ta demande sera vérifiée).";
+    if (navigator.share) { try { await navigator.share({ title: "Police Management", text: texte, url }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+    try { await navigator.clipboard.writeText(`${texte} ${url}`); toast("Lien copié. Collez-le dans un message à vos amis policiers."); } catch { toast(url); }
+  });
+  async function majParrainage() {
+    const el = $("#ac-parrain-compte");
+    try {
+      const { data, error } = await sb.rpc("mes_mois_gratuits");
+      if (error || !data) { el.hidden = true; return; }
+      const { mois = 0, en_attente = 0 } = data;
+      el.innerHTML = mois || en_attente ? `${mois ? `<b>${mois} mois gratuit${mois > 1 ? "s" : ""} gagné${mois > 1 ? "s" : ""}</b>` : ""}${mois && en_attente ? " · " : ""}${en_attente ? `${en_attente} collègue${en_attente > 1 ? "s" : ""} en attente d'approbation` : ""}` : "";
+      el.hidden = !(mois || en_attente);
+    } catch { el.hidden = true; }
+  }
   $("#mc-inv-copier").addEventListener("click", async () => {
     const url = await lienInvitation(); if (!url) return;
     try { await navigator.clipboard.writeText(url); toast("Lien d'invitation copié."); } catch { $("#mc-inv-etat").textContent = url; }
