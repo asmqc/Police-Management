@@ -2784,6 +2784,12 @@ Question : ${question}
   // Avis « Affichez votre entreprise gratuitement » : une seule fois par personne (par appareil), sur l'accueil
   // Fenêtre « Installez l'app » : pour tous ceux qui utilisent encore le navigateur (pas l'app installée),
   // en attendant les versions App Store et Google Play. « Plus tard » : de retour dans 3 jours.
+  function montrerPopInstaller() {
+    const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+    $("#pop-inst-ios").hidden = !ios; $("#pop-inst-android").hidden = !android; $("#pop-inst-ordi").hidden = ios || android;
+    $("#pop-inst-maintenant").hidden = !invitationInstall;
+    $("#pop-installer").hidden = false;
+  }
   function planifierPopInstaller() {
     if (estInstallee()) return false;
     // Pas une annonce permanente : vue au plus 2 fois (✕ = plus jamais; « Plus tard » = une dernière fois dans 3 jours)
@@ -2792,17 +2798,18 @@ Question : ${question}
     if (vu && Date.now() - new Date(vu.slice(0, 10) + "T12:00").getTime() < 3 * 864e5) return false;
     setTimeout(() => {
       if (document.body.dataset.vue !== "accueil" || !$("#assist-voile").hidden || $(".voile-consent:not([hidden])") || !$("#pop-rabais").hidden) return;
-      const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
-      $("#pop-inst-ios").hidden = !ios; $("#pop-inst-android").hidden = !android; $("#pop-inst-ordi").hidden = ios || android;
-      $("#pop-inst-maintenant").hidden = !invitationInstall;
-      $("#pop-installer").hidden = false;
+      montrerPopInstaller();
     }, 1200);
     return true;
   }
   const fermerPopInstaller = (definitif) => {
     $("#pop-installer").hidden = true;
+    if (apercuPopInstaller) { apercuPopInstaller = false; return; }
     try { const avant = localStorage.getItem("pm-pop-installer-vu") || ""; localStorage.setItem("pm-pop-installer-vu", definitif === true ? "fini" : aujourdhuiISO() + (avant ? "#2" : "#1")); } catch { /* facultatif */ }
   };
+  // Aperçu pour l'administrateur (ne change pas ce que les membres verront)
+  $("#adm-voir-pop-installer").addEventListener("click", () => { apercuPopInstaller = true; montrerPopInstaller(); });
+  let apercuPopInstaller = false;
   $("#pop-inst-fermer").addEventListener("click", () => fermerPopInstaller(true));
   $("#pop-inst-plus-tard").addEventListener("click", () => fermerPopInstaller(false));
   $("#pop-installer").addEventListener("click", (e) => { if (e.target.id === "pop-installer") fermerPopInstaller(false); });
