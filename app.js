@@ -1042,13 +1042,18 @@
     if (!etat.profil || etat.profil.statut !== "approuve" || $("#ecran-app").hidden) return;
     if (!$("#consent-voile").hidden) return; // le consentement passe d'abord; l'avertissement suit
     try { if (Date.now() - Number(sessionStorage.getItem("pm-averti") || 0) < 15000) return; } catch { /* facultatif */ } // simple rechargement juste après l'acceptation
+    // Une seule fois par 24 h sur cet appareil; de nouveau tout de suite si l'administrateur change le message
+    try {
+      const v = JSON.parse(localStorage.getItem("pm-averti-24h") || "null");
+      if (v && v.t === texteAvert && v.u === etat.profil.id && Date.now() - v.le < 24 * 3600e3) { montrerNouveautesUneFois(); return; }
+    } catch { /* facultatif */ }
     $("#avert-lignes").innerHTML = texteAvert.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => `<li>${esc(l)}</li>`).join("");
     $("#avert-voile").hidden = false;
     setTimeout(() => $("#avert-ok").focus(), 50);
   }
   $("#avert-ok").addEventListener("click", () => {
     $("#avert-voile").hidden = true;
-    try { sessionStorage.setItem("pm-averti", String(Date.now())); } catch { /* facultatif */ }
+    try { sessionStorage.setItem("pm-averti", String(Date.now())); localStorage.setItem("pm-averti-24h", JSON.stringify({ le: Date.now(), t: texteAvert, u: etat.profil && etat.profil.id })); } catch { /* facultatif */ }
     montrerNouveautesUneFois();
   });
   $("#avert-non").addEventListener("click", async () => { $("#avert-voile").hidden = true; await sb.auth.signOut(); });
