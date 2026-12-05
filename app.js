@@ -2782,11 +2782,34 @@ Question : ${question}
     $$("[data-racc]", $("#ac-fonctions")).forEach((b) => b.addEventListener("click", () => allerA(b.dataset.racc)));
   }
   // Avis « Affichez votre entreprise gratuitement » : une seule fois par personne (par appareil), sur l'accueil
+  // Fenêtre « Installez l'app » : pour tous ceux qui utilisent encore le navigateur (pas l'app installée),
+  // en attendant les versions App Store et Google Play. « Plus tard » : de retour dans 3 jours.
+  function planifierPopInstaller() {
+    if (estInstallee()) return false;
+    let vu = ""; try { vu = localStorage.getItem("pm-pop-installer-vu") || ""; } catch { return false; }
+    if (vu && Date.now() - new Date(vu + "T12:00").getTime() < 3 * 864e5) return false;
+    setTimeout(() => {
+      if (document.body.dataset.vue !== "accueil" || !$("#assist-voile").hidden || $(".voile-consent:not([hidden])") || !$("#pop-rabais").hidden) return;
+      const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+      $("#pop-inst-ios").hidden = !ios; $("#pop-inst-android").hidden = !android; $("#pop-inst-ordi").hidden = ios || android;
+      $("#pop-inst-maintenant").hidden = !invitationInstall;
+      $("#pop-installer").hidden = false;
+    }, 1200);
+    return true;
+  }
+  const fermerPopInstaller = () => { $("#pop-installer").hidden = true; try { localStorage.setItem("pm-pop-installer-vu", aujourdhuiISO()); } catch { /* facultatif */ } };
+  ["#pop-inst-fermer", "#pop-inst-plus-tard"].forEach((x) => $(x).addEventListener("click", fermerPopInstaller));
+  $("#pop-installer").addEventListener("click", (e) => { if (e.target.id === "pop-installer") fermerPopInstaller(); });
+  $("#pop-inst-guide").addEventListener("click", () => { fermerPopInstaller(); afficherVue("aide"); });
+  $("#pop-inst-maintenant").addEventListener("click", async () => {
+    if (!invitationInstall) return;
+    invitationInstall.prompt(); await invitationInstall.userChoice; invitationInstall = null; fermerPopInstaller();
+  });
   function planifierPopRabais() {
     let vu = ""; try { vu = localStorage.getItem("pm-pop-rabais-vu") || ""; } catch { return; }
     if (vu) return;
     setTimeout(() => {
-      if (document.body.dataset.vue !== "accueil" || !$("#assist-voile").hidden || $(".voile-consent:not([hidden])")) return;
+      if (document.body.dataset.vue !== "accueil" || !$("#assist-voile").hidden || $(".voile-consent:not([hidden])") || !$("#pop-installer").hidden) return;
       $("#pop-rabais").hidden = false;
     }, 1500);
   }
@@ -2796,7 +2819,7 @@ Question : ${question}
   $("#pop-rabais").addEventListener("click", (e) => { if (e.target.id === "pop-rabais") fermerPopRabais(); });
   async function initAccueil() {
     majParrainage();
-    planifierPopRabais();
+    if (!planifierPopInstaller()) planifierPopRabais(); // une seule fenêtre à la fois
     const p = etat.profil;
     // Fiche de service : grade et nom, corps et poste, date et heure
     const grade = (p.grade || "").trim();
