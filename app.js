@@ -5811,6 +5811,10 @@ Format :
     if (!a) return toast("Cette annonce n'est plus disponible");
     ouvrirAnnonce(a, await urlsAnnonces([a.image_path]));
   }
+  $("#annonce-d-lien").addEventListener("click", (e) => {
+    const v = e.currentTarget.dataset.vue; if (!v) return;
+    e.preventDefault(); $("#annonce-voile").hidden = true; afficherVue(v);
+  });
   function ouvrirAnnonce(a, urls) {
     if (!a) return;
     marquerAnnonceLue(a.id);
@@ -5828,9 +5832,12 @@ Format :
     const l = $("#annonce-d-lien");
     const lienOk = a.lien && /^https:\/\//.test(a.lien);
     l.hidden = !lienOk;
-    if (lienOk) { l.href = a.lien; l.textContent = "Visiter le site web ↗"; }
+    // Lien vers une page de l'app (ex. https://policemanagement.ca/#aide) : ouverte dans l'app, sans quitter
+    const interne = lienOk && (a.lien.match(/^https:\/\/(?:www\.)?policemanagement\.ca\/?#([a-z]+)$/) || [])[1];
+    l.dataset.vue = interne || "";
+    if (lienOk) { l.href = a.lien; l.textContent = interne === "aide" ? "Voir le guide d'installation, en images ›" : interne ? "Ouvrir dans l'app ›" : "Visiter le site web ↗"; }
     const site = $("#annonce-d-site");
-    site.hidden = !lienOk;
+    site.hidden = !lienOk || !!interne;
     if (lienOk) { try { site.textContent = new URL(a.lien).hostname.replace(/^www\./, ""); } catch { site.hidden = true; } }
     $("#annonce-voile").hidden = false;
     // La pastille « Nouveau » disparaît une fois l'annonce ouverte
