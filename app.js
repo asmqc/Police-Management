@@ -2786,8 +2786,10 @@ Question : ${question}
   // en attendant les versions App Store et Google Play. « Plus tard » : de retour dans 3 jours.
   function planifierPopInstaller() {
     if (estInstallee()) return false;
+    // Pas une annonce permanente : vue au plus 2 fois (✕ = plus jamais; « Plus tard » = une dernière fois dans 3 jours)
     let vu = ""; try { vu = localStorage.getItem("pm-pop-installer-vu") || ""; } catch { return false; }
-    if (vu && Date.now() - new Date(vu + "T12:00").getTime() < 3 * 864e5) return false;
+    if (vu === "fini" || vu.endsWith("#2")) return false;
+    if (vu && Date.now() - new Date(vu.slice(0, 10) + "T12:00").getTime() < 3 * 864e5) return false;
     setTimeout(() => {
       if (document.body.dataset.vue !== "accueil" || !$("#assist-voile").hidden || $(".voile-consent:not([hidden])") || !$("#pop-rabais").hidden) return;
       const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
@@ -2797,13 +2799,17 @@ Question : ${question}
     }, 1200);
     return true;
   }
-  const fermerPopInstaller = () => { $("#pop-installer").hidden = true; try { localStorage.setItem("pm-pop-installer-vu", aujourdhuiISO()); } catch { /* facultatif */ } };
-  ["#pop-inst-fermer", "#pop-inst-plus-tard"].forEach((x) => $(x).addEventListener("click", fermerPopInstaller));
-  $("#pop-installer").addEventListener("click", (e) => { if (e.target.id === "pop-installer") fermerPopInstaller(); });
-  $("#pop-inst-guide").addEventListener("click", () => { fermerPopInstaller(); afficherVue("aide"); });
+  const fermerPopInstaller = (definitif) => {
+    $("#pop-installer").hidden = true;
+    try { const avant = localStorage.getItem("pm-pop-installer-vu") || ""; localStorage.setItem("pm-pop-installer-vu", definitif === true ? "fini" : aujourdhuiISO() + (avant ? "#2" : "#1")); } catch { /* facultatif */ }
+  };
+  $("#pop-inst-fermer").addEventListener("click", () => fermerPopInstaller(true));
+  $("#pop-inst-plus-tard").addEventListener("click", () => fermerPopInstaller(false));
+  $("#pop-installer").addEventListener("click", (e) => { if (e.target.id === "pop-installer") fermerPopInstaller(false); });
+  $("#pop-inst-guide").addEventListener("click", () => { fermerPopInstaller(true); afficherVue("aide"); });
   $("#pop-inst-maintenant").addEventListener("click", async () => {
     if (!invitationInstall) return;
-    invitationInstall.prompt(); await invitationInstall.userChoice; invitationInstall = null; fermerPopInstaller();
+    invitationInstall.prompt(); await invitationInstall.userChoice; invitationInstall = null; fermerPopInstaller(true);
   });
   function planifierPopRabais() {
     let vu = ""; try { vu = localStorage.getItem("pm-pop-rabais-vu") || ""; } catch { return; }
