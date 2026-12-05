@@ -3514,3 +3514,10 @@ html[data-theme="dark"] .ac-parrain-ico, html[data-style="nuit"] .ac-parrain-ico
 .demande.parrainage .parr-mois b { color: #9a7a10; }
 html[data-theme="dark"] .demande.parrainage .parr-mois b, html[data-style="nuit"] .demande.parrainage .parr-mois b { color: #e8c55a; }
 .demande.parrainage .parr-filleuls { margin: 6px 0 0; font-size: .85rem; color: var(--fg-doux); }
+
+/* Fenêtre « Installez l'app » */
+.pop-installer .pop-inst-etapes { margin: 4px 0 10px; padding-left: 22px; text-align: left; display: grid; gap: 6px; font-size: .93rem; }
+.pop-installer .pop-inst-etapes .ico { width: 17px; height: 17px; vertical-align: -3px; }
+.pop-installer .pop-rabais-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.pop-installer .pop-rabais-actions > * { width: 100%; }
+.pop-installer .pop-rabais-actions > [hidden] { display: none; }
