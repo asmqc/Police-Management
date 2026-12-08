@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b><a href="https://policemanagement.ca">policemanagement.ca</a></b> · Site web, app web (iPhone, Android, ordinateur) et app iPhone et iPad
+  <b><a href="https://policemanagement.ca">policemanagement.ca</a></b> · Site web, app web (iPhone, Android, ordinateur), app iPhone et iPad, et app Android
 </p>
 
 ---
