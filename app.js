@@ -7858,7 +7858,12 @@ Format :
     const tout = n(rangees.join(" \n "));
     if (/100\s?391|cour municipale|\bmunicipal\b/.test(tout) && !/100\s?400/.test(tout)) res.type = "100391";
     else if (/100\s?400|\bnational\b|bureau des infractions/.test(tout)) res.type = "100400";
-    // Numéro du constat : d'abord près d'une étiquette, sinon le plus long code chiffré plausible
+    // Numéro du constat : sur les constats de la SQ, il suit le type (« NATIONAL 100400 2500376702 »)
+    for (const r of rangees) {
+      const m = r.match(/\b100\s?(?:400|391)\s*[:#-]?\s*(\d[\d\s]{6,14}\d)\b/);
+      if (m) { const no = m[1].replace(/\s/g, ""); if (no.length >= 8 && no.length <= 13) { res.numero = no; break; } }
+    }
+    // Sinon : près d'une étiquette, ou le plus long code chiffré plausible
     const candidat = (t) => (t.match(/\b[A-Z]{0,3}\s?\d[\d\s-]{5,18}\d\b/g) || []).map((x) => x.replace(/[\s-]/g, "")).filter((x) => x.length >= 7 && x.length <= 16 && !/^100(400|391)$/.test(x) && !/^(20\d\d)(0[1-9]|1[0-2])\d\d$/.test(x));
     for (let i = 0; i < rangees.length && !res.numero; i++) {
       const r = n(rangees[i]);
@@ -7891,16 +7896,26 @@ Format :
     });
     articles.sort((a, b) => (b.connu - a.connu) || (b.csr - a.csr));
     if (articles.length) { res.article = articles[0].no; res.articleIncertain = !articles[0].connu; }
-    // Lieu de l'infraction : rangée étiquetée « lieu », « endroit », « à la hauteur de »… (jamais l'adresse du défendeur)
-    for (let i = 0; i < rangees.length; i++) {
-      const rn = n(rangees[i]);
-      if (PERSONNEL.test(rn)) continue;
-      if (/(lieu|endroit|a la hauteur|intersection|localisation|emplacement)/.test(rn)) {
-        let v = rangees[i].replace(/^.*?(lieu de l['’]infraction|lieu|endroit|localisation|emplacement)\s*:?\s*/i, "").trim();
+    // Lieu de l'infraction : rangée « Endroit » d'abord (constats de la SQ), sinon « lieu », « à la hauteur de »…
+    // (jamais l'adresse du défendeur, ni le code municipal)
+    const etiquettesLieu = [/\bendroit\b/, /(lieu|a la hauteur|intersection|emplacement)/];
+    for (const re of etiquettesLieu) {
+      for (let i = 0; i < rangees.length && !res.lieu; i++) {
+        const rn = n(rangees[i]);
+        if (PERSONNEL.test(rn) || /code municipal|description|signification|perpetration/.test(rn) || !re.test(rn)) continue;
+        let v = rangees[i].replace(/^.*?(lieu de l['’]infraction|lieu|endroit|emplacement)\s*:?\s*/i, "").replace(/\s*heure\b.*$/i, "").trim();
         if (v.length < 4 && rangees[i + 1] && !PERSONNEL.test(n(rangees[i + 1]))) v = rangees[i + 1].trim();
-        if (v.length >= 4) { res.lieu = v; break; }
+        if (v.length >= 4) res.lieu = v;
       }
+      if (res.lieu) break;
     }
+    // Borne kilométrique et direction (« Direction : O », « Borne : 90 ») ajoutées au lieu; route si aucun lieu lu
+    const champ = (re) => { for (const r of rangees) { const m = n(r).match(re); if (m) return m[1]; } return null; };
+    const borne = champ(/\bborne\s*:?\s*(\d{1,3}(?:[.,]\d)?)\b/), dir = champ(/\bdirection\s*:?\s*(nord|sud|est|ouest|[nseo])\b/), route = champ(/\broute\s*:?\s*(\d{1,3})\b/);
+    const DIRS = { n: "nord", s: "sud", e: "est", o: "ouest" };
+    const precis = [dir ? `direction ${DIRS[dir] || dir}` : "", borne ? `borne ${borne}` : ""].filter(Boolean).join(", ");
+    if (!res.lieu && route) res.lieu = `Route ${route}`;
+    if (res.lieu && precis && !/borne/i.test(res.lieu)) res.lieu = `${res.lieu} (${precis})`;
     const muni = rangees.find((r) => /^\s*(municipalite|ville)\b/.test(n(r)) && !PERSONNEL.test(n(r)));
     if (muni) { const v = muni.replace(/^\s*(municipalit[ée]|ville)\s*:?\s*/i, "").trim(); if (v && (!res.lieu || !n(res.lieu).includes(n(v)))) res.lieu = res.lieu ? `${res.lieu}, ${v}` : v; }
     return res;
