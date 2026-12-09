@@ -35,7 +35,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://skafnhlxlptmykboqzfq.supabase.co" crossorigin>
   <link rel="stylesheet" href="assets/polices/polices.css">
-  <link rel="stylesheet" href="styles.css?v=202612091426">
+  <link rel="stylesheet" href="styles.css?v=202612091430">
 </head>
 <body>
   <!-- Chargement -->
@@ -2425,7 +2425,7 @@
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
           Prendre une photo</button><button type="button" class="btn-secondaire ct-photo" id="ct-photo-galerie-btn"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M21 16l-5-5-9 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> Choisir une photo</button></div>
         <input type="file" id="ct-photo-fichier" accept="image/*" capture="environment" hidden><input type="file" id="ct-photo-galerie" accept="image/*" hidden>
-        <p class="aide" id="ct-photo-etat">La photo est lue sur cet appareil, puis oubliée : seuls le numéro, l'infraction et l'emplacement sont pris. Le nom, l'adresse, la date de naissance, le permis et la plaque sont ignorés.</p>
+        <p class="aide" id="ct-photo-etat">La photo est lue sur cet appareil, puis oubliée : seuls le numéro, l'infraction (article, codification, description) et l'emplacement sont pris. Le nom, l'adresse, la date de naissance, le permis et la plaque sont ignorés.</p>
         <label for="ct-numero">Numéro du constat</label>
         <input id="ct-numero" required maxlength="40" autocapitalize="characters" spellcheck="false" placeholder="Numéro inscrit au constat">
         <div class="segmente ct-type" role="radiogroup" aria-label="Type de constat">
@@ -2438,6 +2438,10 @@
         <input id="ct-article" list="ct-articles" maxlength="20" inputmode="text" placeholder="Ex. 443.1" required>
         <datalist id="ct-articles"></datalist>
         <p class="aide" id="ct-article-texte"></p>
+        <label for="ct-codif">Codification</label>
+        <input id="ct-codif" maxlength="10" inputmode="numeric" spellcheck="false" placeholder="Ex. 52">
+        <label for="ct-infraction">Description de l'infraction</label>
+        <textarea id="ct-infraction" rows="3" maxlength="500" placeholder="Telle qu'écrite au constat"></textarea>
         <label for="ct-lieu">Emplacement exact</label>
         <textarea id="ct-lieu" rows="2" maxlength="300" placeholder="Ex. A-40 direction est, borne 112, Saint-Sulpice"></textarea>
         <div class="ct-position">
@@ -2616,10 +2620,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=202612091426"></script>
+  <script src="config.js?v=202612091430"></script>
   <script src="assets/lib/supabase-2.45.4.js"></script>
-  <script src="i18n.js?v=202612091426"></script>
-  <script src="saison.js?v=202612091426"></script>
-  <script src="app.js?v=202612091426"></script>
+  <script src="i18n.js?v=202612091430"></script>
+  <script src="saison.js?v=202612091430"></script>
+  <script src="app.js?v=202612091430"></script>
 </body>
 </html>

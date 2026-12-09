@@ -7774,12 +7774,14 @@ Format :
     return "autres";
   }
   function rendreConstats() {
+    if (!articlesCsr) remplirArticlesCsr().then(rendreConstats); // texte complet des articles (une seule fois)
     const q = norm($("#ct-q").value.trim());
     $$("[data-ct-filtre]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.ctFiltre === (ct.filtre || "tous"))));
     const tries = [...ct.liste].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     const nomCat = Object.fromEntries(CATS_CONSTAT);
     const parType = tries.filter((c) => !ct.filtre || ct.filtre === "tous" || (c.type || "100400") === ct.filtre);
-    const liste = q ? parType.filter((c) => norm([c.numero, c.article, "art " + c.article, c.lieu, c.narration, c.type, nomCat[categorieConstat(c.article)]].join(" ")).includes(q)) : parType;
+    const liste = q ? parType.filter((c) => norm([c.numero, c.article, "art " + c.article, c.codification, "codif " + c.codification, c.infraction, c.lieu, c.narration, c.type, nomCat[categorieConstat(c.article)]].join(" ")).includes(q)) : parType;
+    const texteArt = (no) => { const a = articlesCsr && articlesCsr.get(String(no)); return a ? (a.texte || "").trim() : ""; };
     $("#ct-compte").textContent = ct.liste.length ? (q || liste.length !== ct.liste.length ? `${liste.length} constat${liste.length > 1 ? "s" : ""} sur ${ct.liste.length}` : `${ct.liste.length} constat${ct.liste.length > 1 ? "s" : ""} sur cet appareil`) : "";
     // Regroupés par catégorie d'infraction (la plus fréquente en premier), du plus récent au plus ancien dans chacune
     const groupes = new Map();
@@ -7789,10 +7791,12 @@ Format :
       <article class="panneau ct-item" data-ct="${esc(c.id)}">
         <button type="button" class="ct-tete" data-ct-ouvrir="${esc(c.id)}" aria-expanded="false">
           <span class="ct-num">${esc(c.numero)}</span>
-          <span class="ct-art">CSR art. ${esc(c.article)}</span><span class="ct-type-pastille ${c.type === "100391" ? "mun" : ""}">${c.type === "100391" ? "Municipal" : "National"}</span>
+          <span class="ct-art">CSR art. ${esc(c.article)}${c.codification ? ` · codif. ${esc(c.codification)}` : ""}</span><span class="ct-type-pastille ${c.type === "100391" ? "mun" : ""}">${c.type === "100391" ? "Municipal" : "National"}</span>
           <small>${esc(dateConstat(c.date))}${c.lieu ? " · " + esc(c.lieu.slice(0, 60)) : ""}</small>
         </button>
         <div class="ct-detail" hidden>
+          ${c.infraction ? `<p><b>Infraction</b><br>${esc(c.infraction)}</p>` : ""}
+          <p><b>Code de la sécurité routière, article ${esc(c.article)}${c.codification ? ` · codification ${esc(c.codification)}` : ""}</b>${texteArt(c.article) ? `<br><span class="ct-texte-art">${esc(texteArt(c.article))}</span>` : ""}</p>
           ${c.lieu ? `<p><b>Emplacement</b><br>${esc(c.lieu)}</p>` : ""}
           ${c.lat != null ? `<p class="aide">GPS : ${c.lat.toFixed(5)}, ${c.lon.toFixed(5)}</p>` : ""}
           ${c.narration ? `<p><b>Narration</b></p><p class="ct-narr">${esc(c.narration)}</p>` : `<p class="aide">Aucune narration.</p>`}
@@ -7925,6 +7929,20 @@ Format :
     const borne = champ(/\bborne\s*:?\s*(\d{1,3}(?:[.,]\d)?)\b/), dir = champ(/\bdirection\s*:?\s*(nord|sud|est|ouest|[nseo])\b/), route = champ(/\broute\s*:?\s*(\d{1,3})\b/);
     const DIRS = { n: "nord", s: "sud", e: "est", o: "ouest" };
     const precis = [dir ? `direction ${DIRS[dir] || dir}` : "", borne ? `borne ${borne}` : ""].filter(Boolean).join(", ");
+    // Codification et description de l'infraction (« Codification : 52 », « Description de l'infraction : … »)
+    const codif = champ(/\bcodification\s*:?\s*(\d{1,5})\b/);
+    if (codif) res.codification = codif;
+    const iD = rangees.findIndex((r) => /description de l.?infraction/.test(n(r)));
+    if (iD >= 0) {
+      const morceaux = [rangees[iD].replace(/^.*?description de l['’]?\s?infraction\s*:?\s*/i, "")];
+      for (let i = iD + 1; i < rangees.length && i <= iD + 5; i++) {
+        const rn = n(rangees[i]);
+        if (/date de l.?infraction|^\s*date\b|\bheure\b|\bendroit\b|\blieu\b|\bpeine\b|^\s*attestation\b|signification|montant reclame/.test(rn) || PERSONNEL.test(rn)) break;
+        morceaux.push(rangees[i]);
+      }
+      const d = morceaux.join(" ").replace(/\s+/g, " ").trim();
+      if (d.length >= 10) res.description = d.slice(0, 500);
+    }
     // Municipalité : « Localisation (code municipal) : 58033 » → Boucherville, si le lieu ne la nomme pas déjà
     const code = champ(/code municipal\)?\s*:?\s*(\d{5})\b/), ville = code && codesMuni && codesMuni.get(code);
     if (!res.lieu && route) res.lieu = `Route ${route}`;
@@ -7995,8 +8013,10 @@ Format :
       const r = analyserConstat(lignes || [], articlesCsr, codesMuni);
       const trouves = [];
       if (marquerAuto("#ct-numero", r.numero)) trouves.push("numéro" + (r.numeroIncertain ? " (à confirmer)" : ""));
-      // Seulement le numéro, l'infraction et l'emplacement : le reste du constat est ignoré
+      // Seulement le numéro, l'infraction (article, codification, description) et l'emplacement : le reste est ignoré
       if (marquerAuto("#ct-article", r.article)) { majArticleConstat(); trouves.push("infraction" + (r.articleIncertain ? " (à confirmer)" : "")); }
+      if (marquerAuto("#ct-codif", r.codification)) trouves.push("codification");
+      if (marquerAuto("#ct-infraction", r.description)) trouves.push("description de l'infraction");
       if (marquerAuto("#ct-lieu", r.lieu)) trouves.push("emplacement");
       etatP.textContent = trouves.length ? `Lu sur l'appareil : ${trouves.join(", ")}. Vérifiez chaque champ surligné avant d'enregistrer. La photo n'a pas été conservée.` : "Aucune information reconnue. Reprenez la photo bien à plat, avec un bon éclairage, ou remplissez les champs à la main.";
     } catch (err) {
@@ -8033,13 +8053,15 @@ Format :
     const maintenant = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     $("#ct-date").value = c ? c.date : maintenant;
     $("#ct-article").value = c ? c.article : "";
+    $("#ct-codif").value = c ? c.codification || "" : "";
+    $("#ct-infraction").value = c ? c.infraction || "" : "";
     $("#ct-lieu").value = c ? c.lieu || "" : "";
     $("#ct-narration").value = c ? c.narration || "" : "";
     ct.lat = c && c.lat != null ? c.lat : null; ct.lon = c && c.lon != null ? c.lon : null;
     majCoordConstat(); majArticleConstat();
     $("#ct-supprimer").hidden = !c;
     $$("#ct-form .ct-auto").forEach((x) => x.classList.remove("ct-auto"));
-    $("#ct-photo-etat").textContent = "La photo est lue sur cet appareil, puis oubliée : seuls le numéro, l'infraction et l'emplacement sont pris. Le nom, l'adresse, la date de naissance, le permis et la plaque sont ignorés.";
+    $("#ct-photo-etat").textContent = "La photo est lue sur cet appareil, puis oubliée : seuls le numéro, l'infraction (article, codification, description) et l'emplacement sont pris. Le nom, l'adresse, la date de naissance, le permis et la plaque sont ignorés.";
     $("#ct-voile").hidden = false;
     if (!c) setTimeout(() => $("#ct-numero").focus(), 50);
   }
@@ -8066,7 +8088,7 @@ Format :
     const article = $("#ct-article").value.trim().replace(/^art\.?\s*/i, "");
     if (!numero || !article) return toast("Inscrivez le numéro du constat et l'article.");
     if (ct.liste.some((x) => x.id !== ct.edition && norm(x.numero) === norm(numero))) return toast("Ce numéro de constat est déjà dans l'historique.");
-    const fiche = { numero, type: ct.type, date: $("#ct-date").value, article, lieu: $("#ct-lieu").value.trim(), lat: ct.lat, lon: ct.lon, narration: $("#ct-narration").value.trim(), modifie: new Date().toISOString() };
+    const fiche = { numero, type: ct.type, date: $("#ct-date").value, article, codification: $("#ct-codif").value.trim(), infraction: $("#ct-infraction").value.trim(), lieu: $("#ct-lieu").value.trim(), lat: ct.lat, lon: ct.lon, narration: $("#ct-narration").value.trim(), modifie: new Date().toISOString() };
     const avant = ct.liste.slice();
     if (ct.edition) ct.liste = ct.liste.map((x) => (x.id === ct.edition ? { ...x, ...fiche } : x));
     else ct.liste.push({ id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())), cree: fiche.modifie, ...fiche });

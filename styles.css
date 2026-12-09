@@ -3521,3 +3521,6 @@ html[data-theme="dark"] .demande.parrainage .parr-mois b, html[data-style="nuit"
 .pop-installer .pop-rabais-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
 .pop-installer .pop-rabais-actions > * { width: 100%; }
 .pop-installer .pop-rabais-actions > [hidden] { display: none; }
+
+/* Historique des constats : texte complet de l'article */
+.ct-detail .ct-texte-art { display: block; margin-top: 4px; font-size: .88rem; color: var(--fg-doux); white-space: pre-line; line-height: 1.45; }
