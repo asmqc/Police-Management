@@ -7849,7 +7849,7 @@ Format :
     return null;
   }
   function trouverHeure(t) { const m = t.match(/\b([01]?\d|2[0-3])\s?[:hH]\s?([0-5]\d)\b/); return m ? [+m[1], +m[2]] : null; }
-  function analyserConstat(lignes, articlesConnus) {
+  function analyserConstat(lignes, articlesConnus, codesMuni) {
     const rangees = rangeesTexte(lignes);
     const res = {};
     const n = (t) => normIA(t);
@@ -7862,6 +7862,17 @@ Format :
     for (const r of rangees) {
       const m = r.match(/\b100\s?(?:400|391)\s*[:#-]?\s*(\d[\d\s]{6,14}\d)\b/);
       if (m) { const no = m[1].replace(/\s/g, ""); if (no.length >= 8 && no.length <= 13) { res.numero = no; break; } }
+    }
+    // Le gros numéro en haut, parfois lu à part de « 100400 » (police plus grande) : le plus gros chiffre de 8 à 13
+    // chiffres près de la ligne du type, sinon le plus haut sur la photo (jamais un téléphone ni une ligne personnelle)
+    if (!res.numero) {
+      const nums = (lignes || []).filter((l) => l && l.t && !PERSONNEL.test(n(l.t)) && !/[-()]|t[ée]l|\d{3}-\d{4}/i.test(l.t))
+        .map((l) => ({ l, no: (l.t.match(/\d[\d\s]{6,14}\d/) || [""])[0].replace(/\s/g, "") }))
+        .filter((x) => x.no.length >= 8 && x.no.length <= 13 && !/^100(400|391)/.test(x.no) && !/^(19|20)\d\d(0[1-9]|1[0-2])\d\d$/.test(x.no));
+      const type = (lignes || []).find((l) => l && /100\s?(400|391)|national|municipal/i.test(l.t || ""));
+      const pres = type ? nums.filter((x) => Math.abs((x.l.y + (x.l.h || 0) / 2) - (type.y + (type.h || 0) / 2)) < Math.max(0.03, (x.l.h || 0.02) * 2)) : [];
+      const choix = (pres.length ? pres : nums).sort((a, b) => (b.l.h || 0) - (a.l.h || 0) || a.l.y - b.l.y)[0];
+      if (choix && (pres.length || choix.l.y < 0.35)) res.numero = choix.no;
     }
     // Sinon : près d'une étiquette, ou le plus long code chiffré plausible
     const candidat = (t) => (t.match(/\b[A-Z]{0,3}\s?\d[\d\s-]{5,18}\d\b/g) || []).map((x) => x.replace(/[\s-]/g, "")).filter((x) => x.length >= 7 && x.length <= 16 && !/^100(400|391)$/.test(x) && !/^(20\d\d)(0[1-9]|1[0-2])\d\d$/.test(x));
@@ -7914,7 +7925,11 @@ Format :
     const borne = champ(/\bborne\s*:?\s*(\d{1,3}(?:[.,]\d)?)\b/), dir = champ(/\bdirection\s*:?\s*(nord|sud|est|ouest|[nseo])\b/), route = champ(/\broute\s*:?\s*(\d{1,3})\b/);
     const DIRS = { n: "nord", s: "sud", e: "est", o: "ouest" };
     const precis = [dir ? `direction ${DIRS[dir] || dir}` : "", borne ? `borne ${borne}` : ""].filter(Boolean).join(", ");
+    // Municipalité : « Localisation (code municipal) : 58033 » → Boucherville, si le lieu ne la nomme pas déjà
+    const code = champ(/code municipal\)?\s*:?\s*(\d{5})\b/), ville = code && codesMuni && codesMuni.get(code);
     if (!res.lieu && route) res.lieu = `Route ${route}`;
+    if (ville && res.lieu && !n(res.lieu).includes(n(ville))) res.lieu = `${res.lieu}, ${ville}`;
+    if (ville && !res.lieu) res.lieu = ville;
     if (res.lieu && precis && !/borne/i.test(res.lieu)) res.lieu = `${res.lieu} (${precis})`;
     const muni = rangees.find((r) => /^\s*(municipalite|ville)\b/.test(n(r)) && !PERSONNEL.test(n(r)));
     if (muni) { const v = muni.replace(/^\s*(municipalit[ée]|ville)\s*:?\s*/i, "").trim(); if (v && (!res.lieu || !n(res.lieu).includes(n(v)))) res.lieu = res.lieu ? `${res.lieu}, ${v}` : v; }
@@ -7975,7 +7990,9 @@ Format :
       await remplirArticlesCsr();
       canvas = await preparerPhoto(f);
       lignes = await lireTextePhoto(canvas);
-      const r = analyserConstat(lignes || [], articlesCsr);
+      let codesMuni = null;
+      try { const idx = await charger("municipalites.json"); codesMuni = new Map(idx.municipalites.map((m) => [m[1], m[0]])); } catch { /* facultatif */ }
+      const r = analyserConstat(lignes || [], articlesCsr, codesMuni);
       const trouves = [];
       if (marquerAuto("#ct-numero", r.numero)) trouves.push("numéro" + (r.numeroIncertain ? " (à confirmer)" : ""));
       // Seulement le numéro, l'infraction et l'emplacement : le reste du constat est ignoré
