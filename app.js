@@ -7408,7 +7408,7 @@ Format :
   async function enregistrerProfil(avatar) {
     const p = etat.profil;
     const { error } = await sb.rpc("modifier_mon_profil", {
-      p_nom: $("#mc-nom").value, p_matricule: $("#mc-matricule").value, p_grade: $("#mc-grade").value, p_corps: $("#mc-corps").value,
+      p_nom: $("#mc-nom").value, p_matricule: $("#mc-matricule").value, p_grade: $("#mc-grade").value, p_corps: p.statut === "approuve" && !estAdmin() ? p.corps_police || "" : $("#mc-corps").value,
       p_unite: uniteChoisie("mc"), p_avatar: avatar === undefined ? p.avatar_path || "" : avatar,
     });
     if (error) throw error;
@@ -7461,6 +7461,13 @@ Format :
     g.value = p.grade || "";
     const corps = $("#mc-corps");
     corps.value = [...corps.options].some((o) => o.value === p.corps_police) ? p.corps_police : (p.corps_police ? "Autre" : "");
+    // un membre approuvé ne change pas lui-même de corps de police (chaque corps ne voit que le sien)
+    const corpsFige = p.statut === "approuve" && !estAdmin();
+    corps.disabled = corpsFige;
+    let note = $("#mc-corps-note");
+    if (!note) { note = document.createElement("p"); note.id = "mc-corps-note"; note.className = "aide"; corps.insertAdjacentElement("afterend", note); }
+    note.textContent = corpsFige ? "Pour changer de corps de police, écrivez à l'administrateur : votre accès sera vérifié de nouveau." : "";
+    note.hidden = !corpsFige;
     await majChampPoste("mc");
     const poste = $("#mc-poste");
     if (p.unite && [...poste.options].some((o) => o.value === p.unite)) poste.value = p.unite;
