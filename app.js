@@ -10347,65 +10347,170 @@ Format :
     sc2.onload = () => ok(window.jspdf); sc2.onerror = () => { jsPdfCharge = null; ko(new Error("module PDF indisponible")); };
     document.head.appendChild(sc2);
   }));
+  let policesPdf = null;
+  const chargerPolicesPdf = () => policesPdf || (policesPdf = Promise.all(["Overpass-Regular", "Overpass-SemiBold", "Overpass-ExtraBold", "PlexMono-SemiBold"].map(async (n) => {
+    const r = await fetch(`assets/polices/pdf/${n}.ttf`); if (!r.ok) throw new Error(n);
+    const o = new Uint8Array(await r.arrayBuffer()); let bin = ""; for (let i = 0; i < o.length; i += 0x8000) bin += String.fromCharCode.apply(null, o.subarray(i, i + 0x8000));
+    return [n, btoa(bin)];
+  })).catch(() => { policesPdf = null; return null; }));
   async function pdfHoraire(p) {
-    const { jsPDF } = await chargerJsPdf();
+    const [{ jsPDF }, polices] = await Promise.all([chargerJsPdf(), chargerPolicesPdf()]);
     const g = grilleHoraire(p);
     const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "legal" }); // 8½ × 14 po, à l'horizontale
-    const W = 1008, H = 612, M = 30, lab = 96, colW = (W - 2 * M - lab) / g.jours.length;
+    // polices de la marque (Overpass + IBM Plex Mono), sinon Helvetica
+    const F = { r: ["helvetica", "normal"], b: ["helvetica", "bold"], x: ["helvetica", "bold"], m: ["courier", "bold"] };
+    if (polices) {
+      for (const [n, b64] of polices) { doc.addFileToVFS(`${n}.ttf`, b64); doc.addFont(`${n}.ttf`, n, "normal"); }
+      Object.assign(F, { r: ["Overpass-Regular", "normal"], b: ["Overpass-SemiBold", "normal"], x: ["Overpass-ExtraBold", "normal"], m: ["PlexMono-SemiBold", "normal"] });
+    }
+    const police = (k, t, c) => { doc.setFont(...F[k]); doc.setFontSize(t); if (c) doc.setTextColor(...c); };
+    const opa = (o) => doc.setGState(new doc.GState({ opacity: o }));
+    const W = 1008, H = 612, M = 26, lab = 122, nJ = g.jours.length, colW = (W - 2 * M - lab) / nJ;
+    const MARINE = [16, 27, 52], OR = [245, 176, 30], ENCRE = [22, 32, 56], GRIS = [104, 114, 130], TRAIT = [222, 227, 235], ORANGE = [196, 92, 18];
+    const TEINTES = {
+      J: { fort: [226, 150, 12], pale: [255, 246, 222] }, S: { fort: [40, 104, 210], pale: [230, 239, 253] },
+      N: { fort: [92, 72, 186], pale: [238, 235, 251] }, X: { fort: [206, 66, 44], pale: [253, 236, 231] },
+      T: { fort: [196, 52, 36], pale: [255, 248, 246] }, "?": { fort: [96, 108, 128], pale: [241, 243, 247] },
+    };
+    const teinte = (c) => TEINTES[c] || TEINTES["?"];
     const unite = (etat.profil && etat.profil.unite) || "";
-    const titre = () => {
-      doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(20, 33, 61);
-      doc.text("Horaire du poste", M, M + 14);
-      doc.setFont("helvetica", "normal"); doc.setFontSize(10.5); doc.setTextColor(90, 100, 115);
-      const d0 = new Date(p.debut + "T12:00"), d1 = new Date(p.fin + "T12:00"), f = { day: "numeric", month: "long" };
-      doc.text(`${unite ? unite + " · " : ""}du ${d0.toLocaleDateString("fr-CA", f)} au ${d1.toLocaleDateString("fr-CA", { ...f, year: "numeric" })}`, M, M + 30);
-      let y = M + 44;
-      doc.setFillColor(20, 33, 61); doc.rect(M, y, W - 2 * M, 30, "F");
-      doc.setTextColor(255, 255, 255);
+    const d0 = new Date(p.debut + "T12:00"), d1 = new Date(p.fin + "T12:00");
+    const semaineIso = (d) => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const n = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - n); return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7); };
+    const plage = d0.getMonth() === d1.getMonth()
+      ? `${d0.getDate()} – ${d1.toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" })}`
+      : `${d0.toLocaleDateString("fr-CA", { day: "numeric", month: "long" })} – ${d1.toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" })}`;
+    const couper = (t, max) => { if (doc.getTextWidth(t) <= max) return t; while (t.length > 1 && doc.getTextWidth(t + "…") > max) t = t.slice(0, -1); return t + "…"; };
+    // pictogrammes des relèves, dessinés (soleil, coucher, lune, horloge, plus)
+    const picto = (code, cx, cy, coul) => {
+      doc.setFillColor(255, 255, 255); doc.setDrawColor(255, 255, 255); doc.setLineWidth(1.3); doc.setLineCap("round");
+      if (code === "J") { doc.circle(cx, cy, 3.6, "F"); for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; doc.line(cx + Math.cos(a) * 5.6, cy + Math.sin(a) * 5.6, cx + Math.cos(a) * 7.6, cy + Math.sin(a) * 7.6); } }
+      else if (code === "S") { doc.circle(cx, cy + 2, 5, "F"); doc.setFillColor(...coul); doc.rect(cx - 7, cy + 2.6, 14, 6, "F"); doc.line(cx - 8, cy + 3.6, cx + 8, cy + 3.6); for (const a of [-2.4, -1.57, -0.74]) doc.line(cx + Math.cos(a) * 7, cy + 2 + Math.sin(a) * 7, cx + Math.cos(a) * 8.8, cy + 2 + Math.sin(a) * 8.8); }
+      else if (code === "N") { doc.circle(cx, cy, 6, "F"); doc.setFillColor(...coul); doc.circle(cx + 3.4, cy - 2.4, 5.2, "F"); }
+      else if (code === "T") { doc.circle(cx, cy, 6.5, "S"); doc.line(cx - 3, cy, cx + 3, cy); doc.line(cx, cy - 3, cx, cy + 3); }
+      else { doc.circle(cx, cy, 6.5, "S"); doc.line(cx, cy, cx, cy - 4); doc.line(cx, cy, cx + 3, cy + 1.5); }
+      doc.setLineCap("butt");
+    };
+    // ---- mise en page : hauteur des rangées calculée, puis ajustée pour remplir une seule page
+    const lignes = [...g.releves.map((r) => ({ r, code: r.code })), ...(g.aTs ? [{ ts: true, code: "T" }] : [])];
+    const PUCE = 17, ECART = 4, PAD = 8;
+    const unites = (l) => Math.max(1, ...g.jours.map((j) => {
+      if (l.ts) return g.ts[j].length;
+      const hc = heuresCase(l.r, l.r.cases[j]);
+      return (hc ? 0.85 : 0) + l.r.cases[j].reduce((a, c) => a + (!hc && `${c.debut}–${c.fin}` !== l.r.heures && c.debut ? 1.55 : 1), 0);
+    }));
+    const HAUT = 150, BAS = 50, GOUT = 7, dispo = H - HAUT - BAS - GOUT * (lignes.length - 1);
+    const besoin = lignes.map((l) => Math.max(54, PAD * 2 + unites(l) * (PUCE + ECART)));
+    const total = besoin.reduce((a, b) => a + b, 0);
+    const ech = total > dispo ? Math.max(0.62, dispo / total) : 1;
+    const bonus = total < dispo ? Math.min(1.5, dispo / total) : 1;
+    let hauteurs = besoin.map((b) => Math.max(52, b * ech * bonus));
+    const surplus = hauteurs.reduce((x, h) => x + h, 0) - dispo; // les étiquettes gardent 52 pt : on reprend l'excédent sur les grandes rangées
+    if (surplus > 0) { const grandes = hauteurs.reduce((x, h) => x + (h > 52 ? h - 52 : 0), 0); if (grandes > 0) hauteurs = hauteurs.map((h) => (h > 52 ? h - ((h - 52) * Math.min(1, surplus / grandes)) : h)); }
+    const s = Math.min(1, ...hauteurs.map((h, i) => h / besoin[i])); // échelle des puces et du texte des cases
+    const enService = g.jours.map((j) => g.releves.reduce((a, r) => a + r.cases[j].length, 0));
+    const tete = () => {
+      // bandeau marine pleine largeur, motifs discrets, filet or
+      doc.setFillColor(...MARINE); doc.rect(0, 0, W, 96, "F");
+      opa(0.06); doc.setFillColor(255, 255, 255); doc.circle(W - 120, -30, 150, "F"); doc.circle(W - 40, 110, 90, "F"); opa(1);
+      doc.setFillColor(...OR); doc.rect(0, 96, W, 3.5, "F");
+      // écusson
+      doc.setFillColor(...OR); doc.roundedRect(M, 26, 40, 44, 9, 9, "F");
+      doc.setFillColor(...MARINE); doc.lines([[20, 0], [0, 12], [-10, 11], [-10, -11]], M + 10, 34, [1, 1], "F", true); doc.setFillColor(...OR); doc.circle(M + 20, 44.5, 3.2, "F");
+      police("b", 8.5, OR); doc.setCharSpace(2.2); doc.text("POLICE MANAGEMENT", M + 54, 34); doc.setCharSpace(0);
+      police("x", 30, [255, 255, 255]); doc.text("Horaire du poste", M + 53, 62);
+      if (unite) { police("r", 11.5, [196, 205, 222]); doc.text(unite, M + 54, 80); }
+      police("x", 22, [255, 255, 255]); doc.text(plage, W - M, 56, { align: "right" });
+      const sem = `SEMAINE ${semaineIso(new Date(+d0 + 3 * 864e5))}`; police("b", 8.5); doc.setCharSpace(1.6);
+      const lw = doc.getTextWidth(sem) + 18; doc.setFillColor(...OR); doc.roundedRect(W - M - lw, 66, lw, 17, 8.5, 8.5, "F");
+      doc.setTextColor(...MARINE); doc.text(sem, W - M - lw + 9, 77.6); doc.setCharSpace(0);
+      // légende des relèves
+      let lx = M; const ly = 112;
+      for (const l of lignes) {
+        const t = teinte(l.code), nom = l.ts ? "TS offerts" : l.r.nom, h = l.ts ? "inscriptions jusqu'au jeudi 17 h" : heuresTxtCourt(l.r.heures);
+        police("b", 8.5); const w1 = doc.getTextWidth(nom); police("r", 8.5); const w2 = doc.getTextWidth(h);
+        doc.setFillColor(...t.fort); doc.circle(lx + 4, ly - 3, 3.6, "F");
+        police("b", 8.5, ENCRE); doc.text(nom, lx + 12, ly); police("r", 8.5, GRIS); doc.text(h, lx + 16 + w1, ly);
+        lx += 32 + w1 + w2;
+      }
+      police("r", 8, ORANGE); doc.text("En orange : heures différentes de la relève", W - M, ly, { align: "right" });
+      // en-têtes des jours
+      const yj = 122;
       g.jours.forEach((j, i) => {
-        const d = new Date(j + "T12:00"), x = M + lab + i * colW + colW / 2;
-        doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.text(d.toLocaleDateString("fr-CA", { weekday: "long" }).replace(/^./, (c) => c.toUpperCase()), x, y + 13, { align: "center" });
-        doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.text(d.toLocaleDateString("fr-CA", { day: "numeric", month: "long" }), x, y + 24, { align: "center" });
+        const d = new Date(j + "T12:00"), x = M + lab + i * colW, fds = [0, 6].includes(d.getDay());
+        if (fds) { doc.setFillColor(246, 247, 251); doc.rect(x + 1, yj, colW - 2, H - BAS - yj + 2, "F"); }
+        police("b", 7.5, fds ? ORANGE : GRIS); doc.setCharSpace(1.4);
+        doc.text(d.toLocaleDateString("fr-CA", { weekday: "long" }).toUpperCase(), x + 9, yj + 9); doc.setCharSpace(0);
+        police("x", 19, ENCRE); doc.text(String(d.getDate()), x + 9, yj + 26);
+        const wd = doc.getTextWidth(String(d.getDate()));
+        police("r", 8.5, GRIS); doc.text(d.toLocaleDateString("fr-CA", { month: "short" }).replace(".", ""), x + 12 + wd, yj + 26);
+        police("b", 7, GRIS); doc.text(`${enService[i]} en service`, x + colW - 8, yj + 26, { align: "right" });
       });
-      return y + 30;
+      return HAUT;
     };
     const pied = () => {
       const n = doc.getNumberOfPages();
       for (let i = 1; i <= n; i++) {
-        doc.setPage(i); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(120, 125, 135);
-        doc.text("Confidentiel · usage interne du poste, ne pas diffuser. Vérifié par le gestionnaire avant l'affichage.", M, H - 16);
-        doc.text(`Police Management · ${new Date().toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" })} · page ${i} de ${n}`, W - M, H - 16, { align: "right" });
+        doc.setPage(i); const y0 = H - 30;
+        doc.setDrawColor(...TRAIT); doc.setLineWidth(0.7); doc.line(M, y0 - 12, W - M, y0 - 12);
+        doc.setFillColor(...ENCRE); doc.roundedRect(M, y0 - 6.5, 76, 13, 6.5, 6.5, "F");
+        police("b", 6.8, [255, 255, 255]); doc.setCharSpace(1.2); doc.text("CONFIDENTIEL", M + 38, y0 + 2.4, { align: "center" }); doc.setCharSpace(0);
+        police("r", 8, GRIS); doc.text("Usage interne du poste · ne pas diffuser ni photographier", M + 84, y0 + 2.6);
+        police("r", 8, GRIS); const cx = W / 2 + 40; doc.text("Vérifié par", cx, y0 + 2.6);
+        doc.setDrawColor(150, 158, 172); doc.setLineWidth(0.6); doc.line(cx + 48, y0 + 4, cx + 170, y0 + 4); doc.text("Date", cx + 180, y0 + 2.6); doc.line(cx + 202, y0 + 4, cx + 262, y0 + 4);
+        doc.text(`${new Date().toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" })} · ${i}/${n}`, W - M, y0 + 2.6, { align: "right" });
       }
     };
-    const couleurs = { J: [255, 244, 214], S: [222, 236, 252], N: [228, 226, 245], X: [255, 230, 226] };
-    let y = titre();
-    const lignes = [...g.releves.map((r) => ({ r })), ...(g.aTs ? [{ ts: true }] : [])];
-    lignes.forEach(({ r, ts }, k) => {
-      const nb = Math.max(1, ...g.jours.map((j) => { if (ts) return g.ts[j].length; const hc = heuresCase(r, r.cases[j]); return (hc ? 1 : 0) + r.cases[j].reduce((a, c) => a + (!hc && `${c.debut}–${c.fin}` !== r.heures && c.debut ? 2 : 1), 0); }));
-      const hR = Math.max(40, 12 + nb * 13);
-      if (y + hR > H - 34) { doc.addPage("legal", "landscape"); y = titre(); }
-      const fond = ts ? [255, 250, 235] : couleurs[r.code] || [242, 244, 247];
-      doc.setFillColor(...fond); doc.rect(M, y, lab, hR, "F");
-      if (k % 2) { doc.setFillColor(248, 249, 251); doc.rect(M + lab, y, W - 2 * M - lab, hR, "F"); }
-      doc.setDrawColor(205, 210, 218); doc.setLineWidth(0.6); doc.rect(M, y, W - 2 * M, hR);
-      for (let i = 0; i <= g.jours.length; i++) doc.line(M + lab + i * colW, y, M + lab + i * colW, y + hR);
-      doc.setTextColor(20, 33, 61); doc.setFont("helvetica", "bold"); doc.setFontSize(11.5);
-      doc.text(ts ? "TS offerts" : r.nom, M + 8, y + 16, { maxWidth: lab - 12 });
-      doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(90, 100, 115);
-      doc.text(ts ? "inscriptions jusqu'au jeudi 17 h" : heuresTxtCourt(r.heures), M + 8, y + 28, { maxWidth: lab - 12 });
+    let y = tete();
+    lignes.forEach((l, k) => {
+      const hR = hauteurs[k], t = teinte(l.code);
+      if (y + hR > H - BAS + 1) { doc.addPage("legal", "landscape"); y = tete(); }
+      // étiquette de relève
+      doc.setFillColor(...t.fort); doc.roundedRect(M, y, lab - 8, hR, 7, 7, "F");
+      opa(0.12); doc.setFillColor(255, 255, 255); doc.circle(M + lab - 14, y + hR - 4, Math.min(34, hR * 0.6), "F"); opa(1);
+      picto(l.code, M + 18, y + 19, t.fort);
+      police("x", 13, [255, 255, 255]); doc.text(l.ts ? "TS offerts" : l.r.nom, M + 31, y + 23.5, { maxWidth: lab - 44 });
+      police("b", 8.5, [255, 255, 255]); opa(0.88);
+      doc.text(l.ts ? "Avant jeudi 17 h" : heuresTxtCourt(l.r.heures), M + 12, y + 40, { maxWidth: lab - 26 }); opa(1);
+      if (!l.ts && hR > 70) {
+        const moy = Math.round((g.jours.reduce((a, j) => a + l.r.cases[j].length, 0) / nJ) * 10) / 10;
+        police("r", 7.5, [255, 255, 255]); opa(0.8); doc.text(`${String(moy).replace(".", ",")} agent${moy >= 2 ? "s" : ""} / jour`, M + 12, y + hR - 10); opa(1);
+      }
+      // carte de la rangée
+      doc.setDrawColor(...TRAIT); doc.setLineWidth(0.7); doc.setFillColor(255, 255, 255);
+      opa(0.92); doc.roundedRect(M + lab, y, W - 2 * M - lab, hR, 7, 7, "FD"); opa(1);
+      g.jours.forEach((j, i) => { if ([0, 6].includes(new Date(j + "T12:00").getDay())) { doc.setFillColor(248, 249, 252); doc.rect(M + lab + i * colW + 1, y + 1, colW - 2, hR - 2, "F"); } });
+      for (let i = 1; i < nJ; i++) { doc.setDrawColor(...TRAIT); doc.setLineDashPattern([1.5, 2.5], 0); doc.line(M + lab + i * colW, y + 6, M + lab + i * colW, y + hR - 6); }
+      doc.setLineDashPattern([], 0);
+      const ph = PUCE * s, ec = ECART * s, pw = colW - 12;
       g.jours.forEach((j, i) => {
-        let yy = y + 15; const x = M + lab + i * colW + 7;
-        if (ts) { for (const t of g.ts[j]) { doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(160, 60, 30); doc.text(`TS ${heuresTxtCourt(`${t.debut}–${t.fin}`)}${t.places > 1 ? ` × ${t.places}` : ""}`, x, yy, { maxWidth: colW - 12 }); yy += 13; } return; }
-        const hc = heuresCase(r, r.cases[j]);
-        if (hc) { doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(160, 60, 30); doc.text(heuresTxtCourt(hc), x, yy); yy += 13; }
+        const x = M + lab + i * colW + 6; let yy = y + PAD * s;
+        if (l.ts) {
+          for (const o of g.ts[j]) {
+            doc.setDrawColor(...t.fort); doc.setFillColor(...t.pale); doc.setLineWidth(0.9); doc.setLineDashPattern([2.5, 1.8], 0);
+            doc.roundedRect(x, yy, pw, ph + 3, 4, 4, "FD"); doc.setLineDashPattern([], 0);
+            police("b", 8.4 * s, t.fort); doc.text(heuresTxtCourt(`${o.debut}–${o.fin}`), x + 6, yy + ph * 0.66 + 1.5);
+            police("x", 8 * s, t.fort); doc.text(`${o.places} pl.`, x + pw - 6, yy + ph * 0.66 + 1.5, { align: "right" });
+            yy += ph + 3 + ec;
+          }
+          return;
+        }
+        const r = l.r, hc = heuresCase(r, r.cases[j]);
+        if (hc) {
+          police("b", 7.6 * s); const tx = heuresTxtCourt(hc), tw = doc.getTextWidth(tx) + 12;
+          doc.setFillColor(255, 238, 220); doc.roundedRect(x, yy, Math.min(pw, tw), 11.5 * s, 5.5 * s, 5.5 * s, "F");
+          doc.setTextColor(...ORANGE); doc.text(tx, x + 6, yy + 8.3 * s); yy += 11.5 * s + ec;
+        }
         for (const c of r.cases[j]) {
-          doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(20, 33, 61); doc.text(c.mat, x, yy);
-          if (c.nom) { doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(90, 100, 115); doc.text(c.nom, x + doc.getTextWidth(c.mat) + 26, yy, { maxWidth: colW - 50 }); }
-          yy += 13;
-          if (!hc && `${c.debut}–${c.fin}` !== r.heures && c.debut) { doc.setFont("helvetica", "italic"); doc.setFontSize(8); doc.setTextColor(160, 60, 30); doc.text(heuresTxtCourt(`${c.debut}–${c.fin}`), x + 6, yy - 2); yy += 13; }
+          const diff = !hc && `${c.debut}–${c.fin}` !== r.heures && c.debut, hp = diff ? ph * 1.55 : ph;
+          doc.setFillColor(...t.pale); doc.roundedRect(x, yy, pw, hp, 4, 4, "F");
+          doc.setFillColor(...t.fort); doc.roundedRect(x, yy, 3, hp, 1.5, 1.5, "F");
+          police("m", 10 * s, ENCRE); doc.text(c.mat, x + 8, yy + ph * 0.68);
+          if (c.nom) { const mw = doc.getTextWidth(c.mat); police("r", 8.2 * s, GRIS); doc.text(couper(c.nom, pw - mw - 20), x + pw - 6, yy + ph * 0.68, { align: "right" }); }
+          if (diff) { police("b", 7.4 * s, ORANGE); doc.text(heuresTxtCourt(`${c.debut}–${c.fin}`), x + 8, yy + ph * 1.36); }
+          yy += hp + ec;
         }
       });
-      y += hR;
+      y += hR + GOUT;
     });
     pied();
     const nom = `horaire-poste-${p.debut}.pdf`, fichier = new File([doc.output("blob")], nom, { type: "application/pdf" });
