@@ -8201,10 +8201,11 @@ Format :
     const te = normIA(tout).match(/\bemis\s*:\s*(\d{1,4})\b/), ta = normIA(tout).match(/annule\s*\/?\s*retire\s*:\s*(\d{1,4})\b/);
     const pied = Math.max(...obs.filter((o) => /:\s*\d/.test(o.t) && /mis|annul|retir/i.test(o.t)).map((o) => yc(o)), Infinity);
     for (const o of obs) {
-      if (yc(o) <= hautTable || /:/.test(o.t) || /statut|constats? [ée]mis|session/i.test(o.t)) continue;
+      if (yc(o) <= hautTable || /:\s*\d/.test(o.t) || /statut|constats? [ée]mis|session/i.test(o.t)) continue;
       const r = proche(o); if (!r) continue;
       const n = normIA(o.t);
-      if (/annul|retir/.test(n)) r.s = "a"; else if (/\bemis\b/.test(n) && !r.s) r.s = "e";
+      // « Demande d'annulation », « Annulé », « Demande de retrait », « Retiré » : tous comptés comme annulés ou retirés
+      if (/annul|retir|retrait/.test(n)) r.s = "a"; else if (/\bemis\b/.test(n) && !r.s) r.s = "e";
       const d = o.t.match(/(20\d\d)-(\d\d)-(\d\d)/); if (d && !r.d && dateValide(+d[1], +d[2], +d[3])) r.d = `${d[1]}-${d[2]}-${d[3]}`;
       const c = o.t.match(/(?:^|\s)(\d{1,3}(?:[.,]\d{1,2})?)\s+(\d{1,3})\s?CO[A-Z]{0,4}\b/i);
       if (c && !r.art) { r.art = c[1].replace(",", "."); r.cod = c[2]; }
