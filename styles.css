@@ -3782,3 +3782,46 @@ body.nav2 #hr-onglets-vue { display: none !important; }
 @media (min-width: 700px) { .cg-ev b { display: inline; } }
 .cg-invit .btn-secondaire { background: rgba(255,255,255,.1); color: #E8EEFF; border-color: rgba(255,255,255,.25); }
 .cg-ev { word-break: normal; overflow-wrap: anywhere; hyphens: auto; -webkit-hyphens: auto; }
+/* ===== Grille du mois « claire » (à l'essai, administrateur) : un mot par case, congés vides, TS rouge ===== */
+#hr-grille.g2 { gap: 5px; }
+#hr-grille.g2 button { min-height: 66px; padding: 7px 2px 6px; border: 0; border-radius: 14px; background: transparent; box-shadow: none; outline: 0; display: flex; flex-direction: column; align-items: center; gap: 0; }
+#hr-grille.g2 .num { font: 700 1.02rem var(--f-titre); color: var(--fg); }
+#hr-grille.g2 button:not(:has(.g2-mot)) .num { color: var(--fg-doux); font-weight: 600; }
+#hr-grille.g2 .g2-mot { margin-top: auto; font-size: .68rem; font-weight: 800; padding: 1px 6px; border-radius: 6px; line-height: 1.35; white-space: nowrap; background: #EEF0F5; color: #5A6478; }
+#hr-grille.g2 .m-J { background: #FFF1D2; color: #A86400; }
+#hr-grille.g2 .m-S { background: #E3EDFF; color: #2457C9; }
+#hr-grille.g2 .m-N { background: #ECEAFE; color: #5B4FE0; }
+#hr-grille.g2 .m-V { background: #DDF6EA; color: #0F8A5F; }
+#hr-grille.g2 .m-X { background: #F0364F; color: #fff; box-shadow: 0 0 10px rgba(240,54,79,.35); }
+#hr-grille.g2 .g2-ts { margin-top: 2px; font-size: .55rem; font-weight: 900; color: #fff; background: #F0364F; border-radius: 4px; padding: 0 4px; line-height: 1.4; }
+#hr-grille.g2 .g2-ev { position: absolute; top: 5px; left: 5px; display: flex; gap: 2px; }
+#hr-grille.g2 .g2-ev i { width: 6px; height: 6px; border-radius: 50%; }
+#hr-grille.g2 button.auj { background: #111827; }
+#hr-grille.g2 button.auj .num { color: #fff; }
+#hr-grille.g2 button.choisi { box-shadow: inset 0 0 0 2px #6B5CF0; }
+#hr-grille.g2 button.auj.choisi { box-shadow: 0 0 0 2px #6B5CF0; }
+#hr-grille.g2 .exc::after { display: none; }
+/* sombre : néons doux */
+:root[data-theme="dark"] #hr-grille.g2 button { background: rgba(255,255,255,.035); box-shadow: inset 0 0 0 1px rgba(140,170,255,.12); }
+:root[data-theme="dark"] #hr-grille.g2 .g2-mot { background: rgba(255,255,255,.08); color: #9AA6C8; }
+:root[data-theme="dark"] #hr-grille.g2 .m-J { background: rgba(255,176,32,.15); color: #FFC14D; box-shadow: 0 0 10px rgba(255,176,32,.25); }
+:root[data-theme="dark"] #hr-grille.g2 .m-S { background: rgba(76,141,255,.16); color: #8DB4FF; box-shadow: 0 0 10px rgba(76,141,255,.25); }
+:root[data-theme="dark"] #hr-grille.g2 .m-N { background: rgba(139,108,255,.2); color: #B9A8FF; box-shadow: 0 0 10px rgba(139,108,255,.3); }
+:root[data-theme="dark"] #hr-grille.g2 .m-V { background: rgba(47,214,163,.16); color: #4FE3B5; }
+:root[data-theme="dark"] #hr-grille.g2 .m-X { background: #F0364F; color: #fff; box-shadow: 0 0 12px rgba(240,54,79,.6); }
+:root[data-theme="dark"] #hr-grille.g2 button.auj { background: rgba(124,243,255,.08); box-shadow: 0 0 0 1px #7CF3FF, 0 0 16px rgba(124,243,255,.35); }
+:root[data-theme="dark"] #hr-grille.g2 button.choisi { background: rgba(139,108,255,.16); box-shadow: inset 0 0 0 1px rgba(139,108,255,.7); }
+@media (prefers-color-scheme: dark) {
+/* sombre : néons doux */
+:root:not([data-theme="light"]) #hr-grille.g2 button { background: rgba(255,255,255,.035); box-shadow: inset 0 0 0 1px rgba(140,170,255,.12); }
+:root:not([data-theme="light"]) #hr-grille.g2 .g2-mot { background: rgba(255,255,255,.08); color: #9AA6C8; }
+:root:not([data-theme="light"]) #hr-grille.g2 .m-J { background: rgba(255,176,32,.15); color: #FFC14D; box-shadow: 0 0 10px rgba(255,176,32,.25); }
+:root:not([data-theme="light"]) #hr-grille.g2 .m-S { background: rgba(76,141,255,.16); color: #8DB4FF; box-shadow: 0 0 10px rgba(76,141,255,.25); }
+:root:not([data-theme="light"]) #hr-grille.g2 .m-N { background: rgba(139,108,255,.2); color: #B9A8FF; box-shadow: 0 0 10px rgba(139,108,255,.3); }
+:root:not([data-theme="light"]) #hr-grille.g2 .m-V { background: rgba(47,214,163,.16); color: #4FE3B5; }
+:root:not([data-theme="light"]) #hr-grille.g2 .m-X { background: #F0364F; color: #fff; box-shadow: 0 0 12px rgba(240,54,79,.6); }
+:root:not([data-theme="light"]) #hr-grille.g2 button.auj { background: rgba(124,243,255,.08); box-shadow: 0 0 0 1px #7CF3FF, 0 0 16px rgba(124,243,255,.35); }
+:root:not([data-theme="light"]) #hr-grille.g2 button.choisi { background: rgba(139,108,255,.16); box-shadow: inset 0 0 0 1px rgba(139,108,255,.7); }
+}
+@media (min-width: 700px) { #hr-grille.g2 button { min-height: 80px; } #hr-grille.g2 .g2-mot { font-size: .78rem; } }
+#hr-offrir { display: none !important; } /* échanges de quarts retirés */

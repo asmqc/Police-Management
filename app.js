@@ -3708,6 +3708,18 @@ Question : ${question}
       const p = b.dataset.anMois; cal.date = p; cal.sel = auj.slice(0, 7) === p.slice(0, 7) ? auj : p; changerVue("mois");
     }));
   }
+  // Grille claire (à l'essai pour l'administrateur) : un seul mot par case, congés vides, TS en rouge
+  const grilleClaire = () => nav2();
+  const MOT_CASE = { J: "Jour", S: "Soir", N: "Nuit", V: "Vac.", X: "TS", F: "Form.", T: "Cour", H: "Férié", M: "Mal.", L: "Mal.", A: "Acc.", O: "Fam.", E: "Fam.", P: "Par.", B: "Banque", D: "Repris", Y: "Synd.", U: "S. trait." };
+  function caseClaire(qq, evs) {
+    const rot = rotationVisible(), ts = rot && qq.code !== "X" && ((qq.tsps || []).length || (qq.plus || []).includes("X"));
+    let mot = rot && qq.code && qq.code !== "C" ? MOT_CASE[qq.code] || qq.code : "";
+    let cls = rot && qq.code ? `m-${qq.code}` : "";
+    if (rot && qq.code === "C" && ts) { mot = "TS"; cls = "m-X"; }
+    const vus = new Set(), points = [];
+    for (const o of evs) { const k = o.ev.id || o.ev.titre; if (vus.has(k) || points.length >= 3) continue; vus.add(k); points.push(`<i style="background:${couleurEv(o.ev)}"></i>`); }
+    return `${points.length ? `<span class="g2-ev">${points.join("")}</span>` : ""}${mot ? `<span class="g2-mot ${cls}">${esc(mot)}</span>` : ""}${ts && mot !== "TS" ? `<span class="g2-ts">+TS</span>` : ""}`;
+  }
   function rendreMois() {
     const [a, m] = cal.date.split("-").map(Number);
     $("#hr-mois").textContent = new Date(a, m - 1, 15).toLocaleDateString("fr-CA", { month: "long", year: "numeric" });
@@ -3726,9 +3738,10 @@ Question : ${question}
       const dansMois = Number(iso.slice(5, 7)) === m;
       const evs = parJour[iso] || [];
       html += `<button data-jour="${iso}" class="${dansMois ? "" : "hors"} ${iso === auj ? "auj" : ""} ${iso === cal.sel ? "choisi" : ""} ${qq.exception && rotationVisible() ? "exc" : ""}" aria-label="${esc(new Date(iso + "T12:00").toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" }))} : ${esc(QUARTS[qq.code] ? QUARTS[qq.code].nom : "aucun quart")}${evs.length ? `, ${evs.length} événement${evs.length > 1 ? "s" : ""}` : ""}">
-        <span class="num">${Number(iso.slice(8))}</span>${carresJour(qq, evs)}</button>`;
+        <span class="num">${Number(iso.slice(8))}</span>${grilleClaire() ? caseClaire(qq, evs) : carresJour(qq, evs)}</button>`;
     }
     $("#hr-grille").innerHTML = html;
+    $("#hr-grille").classList.toggle("g2", grilleClaire());
     $$("#hr-grille button").forEach((b) => b.addEventListener("click", () => { cal.sel = b.dataset.jour; rendreMois(); }));
     rendreAgenda(cal.sel);
   }
@@ -3806,7 +3819,7 @@ Question : ${question}
       <h4>${esc(new Date(iso + "T12:00").toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" }))}</h4>
       ${rotationVisible() && qq.code && !(qq.code === "C" && !qq.note && !qq.tsps.length) ? `<button type="button" class="ag-quart" data-quart="${iso}">
         <span class="chip-grand q q-${esc(qq.code)}">${esc(qq.code)}</span>
-        <span><b>${esc(QUARTS[qq.code].nom)}</b>${travail ? ` <span class="ref">${esc(heuresDe(qq.code, undefined, iso))}</span>` : ""}${qq.motif ? `<small>${esc(qq.motif)}</small>` : ""}${qq.tsps.filter((t) => t.moment !== "plus").map((t) => `<small class="tsp-ligne">+ Temps supp. ${t.moment === "avant" ? "avant" : "après"} : ${esc(t.debut)} – ${esc(t.fin)}${+t.maj === 2 ? " (× 2)" : ""}${t.pris === "banque" ? " · compensé" : ""}</small>`).join("")}${qq.note ? `<small>${esc(qq.note)}</small>` : ""}</span>
+        <span><b>${esc(QUARTS[qq.code].nom)}</b>${travail ? ` <span class="ref">${esc(heuresDe(qq.code, undefined, iso))}</span>` : ""}${qq.motif ? `<small>${esc(qq.motif)}</small>` : ""}${qq.tsps.filter((t) => t.moment !== "plus").map((t) => `<small class="tsp-ligne">${grilleClaire() ? `+ TS ${t.moment === "avant" ? "avant le quart" : "après le quart"}` : `+ Temps supp. ${t.moment === "avant" ? "avant" : "après"}`} : ${esc(t.debut)} – ${esc(t.fin)}${+t.maj === 2 ? " (× 2)" : ""}${t.pris === "banque" ? " · compensé" : ""}</small>`).join("")}${qq.note ? `<small>${esc(qq.note)}</small>` : ""}</span>
         ${lecture ? "" : `<i>Modifier</i>`}</button>${peutOffrir ? `<button type="button" class="lien ag-offrir" data-offrir="${iso}">Offrir ce quart à mon poste</button>` : ""}` : ""}
       ${rotationVisible() ? (qq.plus || []).map((k) => { const inf = ((affichee().exceptions || {})[iso] || {}).plusInfo?.[k] || {};
         return `<div class="ag-quart ag-plus-ligne" data-plus-ligne="${esc(k)}">
