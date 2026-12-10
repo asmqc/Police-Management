@@ -1549,7 +1549,7 @@ Question : ${question}
     if (verrou) { afficherVerrou(nom); return; }
     if (nom !== "admin") compterSection(nom === "horaire" && hr.onglet === "stats" && stats.contexte === "paie" ? "paie" : nom);
     if (nom === "csr") initCsr();
-    if (nom === "constats") { if (!(estAppIOS || estAdminRegistre())) { afficherVue("fonctions"); return; } initConstats(); }
+    if (nom === "constats") initConstats();
     if (nom === "carte") {
       // Leaflet est chargé seulement quand la carte sert (premier affichage plus rapide)
       if (!etat.carte && !etat.placer) etat.placer = (...args) => { etat.placerAttente = args; };
@@ -2722,7 +2722,7 @@ Question : ${question}
     apropos: { t: "À propos", s: "Version et mises à jour", i: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>' },
     soutien: { t: "Bien-être", s: "Aide gratuite et confidentielle", i: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>' },
   };
-  const raccOffert = (k) => { if (k === "feuille" && !FEUILLE_OFFERTE) return false; if (k === "constats" && !(estAppIOS || (etat.profil && etat.profil.role === "admin"))) return false; /* app iPhone et iPad (et test administrateur) */ const r = RACC_ACCUEIL[k]; return !!r && (!r.sq || estSQ()) && (!r.conv || accesConvention()); };
+  const raccOffert = (k) => { if (k === "feuille" && !FEUILLE_OFFERTE) return false; const r = RACC_ACCUEIL[k]; return !!r && (!r.sq || estSQ()) && (!r.conv || accesConvention()); };
   // Onglet « Fonctionnalités » de l'accueil : tous les outils, regroupés
   const GROUPES_FONCTIONS = [
     ["Pour moi", ["entreprises", "soutien"]],
@@ -7673,38 +7673,148 @@ Format :
   $$("[data-csr-onglet]").forEach((b) => b.addEventListener("click", () => ongletLois(b.getAttribute("aria-selected") === "true" && b.classList.contains("lo-ico") ? "articles" : b.dataset.csrOnglet)));
   $("#lois-retour").addEventListener("click", () => ongletLois("articles"));
 
-  /* ---------------- Registre des constats d'infraction (app iPhone et iPad seulement) ----------------
-     Stocké par l'app, sur l'appareil seulement (Registre.swift) : fichier chiffré par iOS, exclu des sauvegardes,
-     ouvert avec Face ID. Rien n'est envoyé à Supabase. Sur le site web, l'onglet n'apparaît pas. */
+  /* ---------------- Registre des constats d'infraction ----------------
+     App iPhone et iPad : fichier chiffré par iOS (Registre.swift), exclu des sauvegardes, ouvert avec Face ID.
+     Site, app web et Android : chiffré dans ce navigateur (AES-GCM 256), ouvert avec Face ID ou l'empreinte
+     quand le navigateur le permet (passkey + extension PRF), sinon avec un code d'au moins 6 chiffres.
+     Dans les deux cas : sur l'appareil seulement, rien n'est envoyé à Supabase. */
   const pontNatifRegistre = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.registre;
-  // Mode test (administrateur seulement, sans l'app à jour) : même fonctionnement, mais le registre est gardé
-  // dans le stockage de ce navigateur, sur cet appareil. Rien n'est envoyé au serveur. Pas de Face ID.
-  const registreTest = (() => {
-    let ouvert = false;
-    const cle = (compte) => "pm-constats-test-" + compte;
-    return { postMessage: async (m) => {
-      if (m.action === "etat") return { disponible: true, deverrouille: ouvert };
-      if (m.action === "deverrouiller") { ouvert = true; return true; }
-      if (m.action === "verrouiller") { ouvert = false; return true; }
-      if (!ouvert) throw new Error("verrouille");
-      if (!/^[0-9a-f-]{36}$/.test(m.compte || "")) throw new Error("compte invalide");
+  const registreWeb = (() => {
+    const te = new TextEncoder(), td = new TextDecoder();
+    const b64 = (u) => btoa(String.fromCharCode(...new Uint8Array(u))), deb64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+    const alea = (n) => crypto.getRandomValues(new Uint8Array(n));
+    const cle = (compte) => "pm-registre-web-" + compte;
+    let dek = null, compteOuvert = "", cache = null, quitte = 0;
+    const lireFiche = (compte) => { try { return JSON.parse(localStorage.getItem(cle(compte)) || "null"); } catch { return null; } };
+    const ecrireFiche = (compte, f) => localStorage.setItem(cle(compte), JSON.stringify(f));
+    const chiffrer = async (k, octets) => { const iv = alea(12); return { iv: b64(iv), ct: b64(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, octets)) }; };
+    const dechiffrer = async (k, o) => new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: deb64(o.iv) }, k, deb64(o.ct)));
+    const ITER = 600000;
+    const kekCode = async (code, sel, iter) => crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: sel, iterations: iter },
+      await crypto.subtle.importKey("raw", te.encode(code), "PBKDF2", false, ["deriveKey"]), { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    const kekPrf = async (sortie) => crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: te.encode("pm-registre-constats"), info: te.encode("cle") },
+      await crypto.subtle.importKey("raw", sortie, "HKDF", false, ["deriveKey"]), { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    const importerDek = (brut) => crypto.subtle.importKey("raw", brut, { name: "AES-GCM" }, true, ["encrypt", "decrypt"]);
+    // Face ID / empreinte : passkey de l'appareil avec l'extension PRF (iOS 18+, Android récent); sinon code seulement
+    const bioPossible = async () => {
       try {
-        if (m.action === "lire") return localStorage.getItem(cle(m.compte)) || "[]";
-        if (m.action === "ecrire") { localStorage.setItem(cle(m.compte), m.donnees); return true; }
-        if (m.action === "effacer") { localStorage.removeItem(cle(m.compte)); return true; }
-      } catch { throw new Error("Stockage du navigateur indisponible."); }
+        if (!window.PublicKeyCredential || !PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) return false;
+        if (!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())) return false;
+        if (PublicKeyCredential.getClientCapabilities) { const c = await PublicKeyCredential.getClientCapabilities(); if (c && c["extension:prf"] === false) return false; }
+        return true;
+      } catch { return false; }
+    };
+    const prfGet = async (credId, sel) => {
+      const a = await navigator.credentials.get({ publicKey: { challenge: alea(32), rpId: location.hostname, allowCredentials: [{ type: "public-key", id: deb64(credId) }], userVerification: "required", timeout: 60000, extensions: { prf: { eval: { first: sel } } } } });
+      const r = a && a.getClientExtensionResults().prf;
+      if (!r || !r.results || !r.results.first) throw new Error("Face ID ou l'empreinte n'est pas offert par ce navigateur.");
+      return new Uint8Array(r.results.first);
+    };
+    const activerBio = async (compte) => {
+      const sel = alea(32);
+      const c = await navigator.credentials.create({ publicKey: {
+        rp: { name: "Police Management", id: location.hostname }, user: { id: alea(16), name: "Historique des constats", displayName: "Historique des constats" },
+        challenge: alea(32), pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], timeout: 60000,
+        authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred" },
+        extensions: { prf: { eval: { first: sel } } } } });
+      const ext = c.getClientExtensionResults().prf;
+      if (!ext || ext.enabled === false) throw new Error("Ce navigateur ne permet pas Face ID ou l'empreinte pour l'historique.");
+      const credId = b64(c.rawId);
+      const sortie = ext.results && ext.results.first ? new Uint8Array(ext.results.first) : await prfGet(credId, sel);
+      const f = lireFiche(compte);
+      f.bio = { cred: credId, sel: b64(sel), ...(await chiffrer(await kekPrf(sortie), new Uint8Array(await crypto.subtle.exportKey("raw", dek)))) };
+      ecrireFiche(compte, f);
+    };
+    // Fenêtre de code / Face ID
+    const fenetre = (compte) => new Promise((ok, ko) => {
+      const f = lireFiche(compte), creation = !f, v = $("#rw-voile");
+      const etape = (nom) => { ["creer", "ouvrir", "bio"].forEach((x) => ($("#rw-" + x).hidden = x !== nom)); $("#rw-champs").hidden = nom === "bio"; };
+      const fin = (err) => { v.hidden = true; v.onclick = null; $("#rw-form").onsubmit = null; $("#rw-bio-ouvrir").onclick = null; $("#rw-bio-oui").onclick = null; $("#rw-bio-non").onclick = null; $("#rw-oubli").onclick = null; err ? ko(err) : ok(true); };
+      $("#rw-erreur").textContent = ""; $("#rw-code").value = ""; $("#rw-code2").value = "";
+      $("#rw-titre").textContent = creation ? "Protéger votre historique" : "Déverrouiller l'historique";
+      etape(creation ? "creer" : "ouvrir");
+      $("#rw-code2-bloc").hidden = !creation;
+      $("#rw-bio-ouvrir").hidden = !(f && f.bio);
+      $("#rw-oubli").hidden = creation;
+      v.hidden = false;
+      setTimeout(() => (f && f.bio ? $("#rw-bio-ouvrir") : $("#rw-code")).focus(), 60);
+      v.onclick = (e) => { if (e.target === v || e.target.closest("#rw-fermer")) fin(new Error("annule")); };
+      const essais = () => { try { return JSON.parse(localStorage.getItem("pm-registre-essais") || '{"n":0,"t":0}'); } catch { return { n: 0, t: 0 }; } };
+      $("#rw-form").onsubmit = async (e) => {
+        e.preventDefault();
+        const code = $("#rw-code").value.trim(), err = $("#rw-erreur");
+        if (!/^\d{6,12}$/.test(code)) { err.textContent = "Le code doit avoir de 6 à 12 chiffres."; return; }
+        if (creation) {
+          if (code !== $("#rw-code2").value.trim()) { err.textContent = "Les deux codes ne sont pas pareils."; return; }
+          if (/^(\d)\1+$/.test(code) || "0123456789012".includes(code) || "9876543210987".includes(code)) { err.textContent = "Choisissez un code moins facile à deviner."; return; }
+          err.textContent = "Chiffrement…";
+          const brut = alea(32), sel = alea(16);
+          dek = await importerDek(brut);
+          const fiche = { v: 1, code: { sel: b64(sel), iter: ITER, ...(await chiffrer(await kekCode(code, sel, ITER), brut)) }, donnees: null };
+          // ancien historique du mode test (administrateur) : repris, chiffré, puis effacé du stockage en clair
+          let ancien = null; try { ancien = localStorage.getItem("pm-constats-test-" + compte); } catch { /* aucun */ }
+          if (ancien) fiche.donnees = await chiffrer(dek, te.encode(ancien));
+          ecrireFiche(compte, fiche);
+          try { localStorage.removeItem("pm-constats-test-" + compte); } catch { /* facultatif */ }
+          compteOuvert = compte; cache = ancien || "[]";
+          if (await bioPossible()) { err.textContent = ""; etape("bio"); $("#rw-titre").textContent = "Face ID ou empreinte ?";
+            $("#rw-bio-oui").onclick = async () => { try { await activerBio(compte); toast("Face ID ou l'empreinte est activé pour l'historique."); } catch (x) { toast(String((x && x.message) || "Face ID ou l'empreinte non activé.").replace(/^Error:\s*/, "")); } fin(); };
+            $("#rw-bio-non").onclick = () => fin();
+          } else fin();
+          return;
+        }
+        const es = essais();
+        if (es.n >= 5 && Date.now() < es.t) { err.textContent = `Trop d'essais. Réessayez dans ${Math.ceil((es.t - Date.now()) / 1000)} s.`; return; }
+        err.textContent = "Vérification…";
+        try {
+          const brut = await dechiffrer(await kekCode(code, deb64(f.code.sel), f.code.iter || ITER), f.code);
+          dek = await importerDek(brut); compteOuvert = compte; cache = null;
+          localStorage.removeItem("pm-registre-essais");
+          fin();
+        } catch {
+          const n = es.n + 1; localStorage.setItem("pm-registre-essais", JSON.stringify({ n, t: n >= 5 ? Date.now() + Math.min(3600, 30 * 2 ** (n - 5)) * 1000 : 0 }));
+          err.textContent = n >= 5 ? "Code incorrect. Attendez avant de réessayer." : "Code incorrect.";
+          $("#rw-code").value = ""; $("#rw-code").focus();
+        }
+      };
+      $("#rw-bio-ouvrir").onclick = async () => {
+        try {
+          const sortie = await prfGet(f.bio.cred, deb64(f.bio.sel));
+          dek = await importerDek(await dechiffrer(await kekPrf(sortie), f.bio)); compteOuvert = compte; cache = null; fin();
+        } catch (x) { if (x && x.name === "NotAllowedError") return; $("#rw-erreur").textContent = "Face ID ou l'empreinte n'a pas fonctionné : entrez votre code."; $("#rw-code").focus(); }
+      };
+      $("#rw-oubli").onclick = () => {
+        if (!confirm("Sans le code, l'historique ne peut pas être ouvert : il sera effacé de cet appareil et vous en créerez un nouveau. Continuer ?")) return;
+        localStorage.removeItem(cle(compte)); localStorage.removeItem("pm-registre-essais"); fin(new Error("annule")); setTimeout(() => ouvrirConstats(), 50);
+      };
+    });
+    // Verrouillé automatiquement après 2 minutes hors de l'app
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) { quitte = Date.now(); return; }
+      if (dek && quitte && Date.now() - quitte > 120000) { dek = null; cache = null; if (!$("#vue-constats").hidden) afficherVerrouConstats(); }
+    });
+    return { web: true, postMessage: async (m) => {
+      if (m.action === "etat") return { disponible: true, deverrouille: !!dek && compteOuvert === m.compte, cree: !!lireFiche(m.compte) };
+      if (m.action === "verrouiller") { dek = null; cache = null; return true; }
+      if (m.action === "deverrouiller") { if (dek && compteOuvert === m.compte) return true; return fenetre(m.compte); }
+      if (m.action === "lireTexte") throw new Error("non offert");
+      if (!/^[0-9a-f-]{36}$/.test(m.compte || "")) throw new Error("compte invalide");
+      if (!dek || compteOuvert !== m.compte) throw new Error("verrouille");
+      try {
+        if (m.action === "lire") { if (cache != null) return cache; const f = lireFiche(m.compte); cache = f && f.donnees ? td.decode(await dechiffrer(dek, f.donnees)) : "[]"; return cache; }
+        if (m.action === "ecrire") { const f = lireFiche(m.compte); f.donnees = await chiffrer(dek, te.encode(m.donnees)); ecrireFiche(m.compte, f); cache = m.donnees; return true; }
+        if (m.action === "effacer") { const f = lireFiche(m.compte); if (f) { f.donnees = null; ecrireFiche(m.compte, f); } cache = "[]"; return true; }
+      } catch (x) { if (/quota/i.test(String(x && x.name))) throw new Error("Espace plein dans ce navigateur."); throw new Error("Stockage du navigateur indisponible."); }
       throw new Error("action inconnue");
     } };
   })();
   const estAdminRegistre = () => !!(etat.profil && etat.profil.role === "admin");
-  const modeTestRegistre = () => !pontNatifRegistre && estAdminRegistre();
+  const webCryptoOk = !!(window.crypto && crypto.subtle && window.isSecureContext);
   let pontRegistre = pontNatifRegistre;
   const ct = { liste: [], ouvert: false, edition: null, type: "100400", lat: null, lon: null };
   function majOngletConstats() {
-    pontRegistre = pontNatifRegistre || (estAdminRegistre() ? registreTest : null);
-    /* onglet à part (vue-constats) : accessible par Fonctionnalités seulement là où il est offert */
-    $("#ct-test").hidden = !modeTestRegistre();
-    $("#ct-avis").hidden = modeTestRegistre();
+    pontRegistre = pontNatifRegistre || (webCryptoOk ? registreWeb : null);
+    $("#ct-avis-ios").hidden = !pontNatifRegistre; $("#ct-avis-web").hidden = !!pontNatifRegistre;
   }
   const compteRegistre = () => (etat.profil && etat.profil.id) || (etat.session && etat.session.user && etat.session.user.id) || "";
   async function appelRegistre(action, extra = {}) {
@@ -7717,6 +7827,7 @@ Format :
     try {
       const e = await appelRegistre("etat");
       ct.ouvert = !!(e && e.deverrouille);
+      $("#ct-ouvrir").textContent = e && e.cree === false ? "Créer mon historique protégé" : "Déverrouiller";
     } catch { ct.ouvert = false; }
     if (ct.ouvert) await lireConstats(); else afficherVerrouConstats();
   }

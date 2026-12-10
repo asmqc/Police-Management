@@ -35,7 +35,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://skafnhlxlptmykboqzfq.supabase.co" crossorigin>
   <link rel="stylesheet" href="assets/polices/polices.css">
-  <link rel="stylesheet" href="styles.css?v=202612091430">
+  <link rel="stylesheet" href="styles.css?v=202612100408">
 </head>
 <body>
   <!-- Chargement -->
@@ -665,16 +665,19 @@
     </section>
 
     <!-- Vue CSR -->
-    <!-- Historique des constats : onglet à part (app iPhone et iPad; test administrateur sur le site) -->
+    <!-- Historique des constats : onglet à part (app iPhone et iPad : Face ID natif; site, app web et Android : chiffré dans le navigateur) -->
     <section id="vue-constats" class="vue" hidden>
       <div class="vue-tete"><h2>Historique des constats</h2><p class="ref">Vos constats, classés par type et catégorie. Sur cet appareil seulement.</p></div>
       <div id="csr-constats" class="constats">
-        <div class="ct-avis" id="ct-avis">
+        <div class="ct-avis" id="ct-avis-ios" hidden>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
           <p><b>Sur cet appareil seulement.</b> Jamais envoyé au serveur ni à iCloud, chiffré par l'iPhone et protégé par Face ID. N'inscrivez aucun nom, date de naissance, plaque ni numéro de permis : le numéro de constat suffit pour retrouver le dossier dans BERA.</p>
         </div>
-        <div id="ct-test" class="ct-test" hidden><b>Mode test administrateur.</b> Visible par vous seulement. L'historique est gardé dans ce navigateur, sur cet appareil (rien n'est envoyé au serveur), sans Face ID. Utilisez des données fictives : l'app iPhone et iPad à jour (build 3017) prendra le relais avec le fichier chiffré et Face ID.</div>
-        <div id="ct-maj" class="panneau" hidden><p>L'historique des constats demande la dernière version de l'app Police Management. Mettez l'app à jour, puis rouvrez cet onglet.</p></div>
+        <div class="ct-avis" id="ct-avis-web" hidden>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <p><b>Sur cet appareil seulement.</b> Jamais envoyé au serveur, chiffré dans ce navigateur et protégé par Face ID, l'empreinte ou votre code. Il n'y a aucune copie : si vous effacez les données du navigateur ou changez d'appareil, l'historique est perdu. Installez l'app sur l'écran d'accueil (Safari peut effacer les données d'un site non installé après 7 jours sans visite). N'inscrivez aucun nom, date de naissance, plaque ni numéro de permis.</p>
+        </div>
+        <div id="ct-maj" class="panneau" hidden><p>L'historique des constats demande un navigateur récent (chiffrement). Mettez à jour Safari ou Chrome, ou installez l'app, puis rouvrez cet onglet.</p></div>
         <div id="ct-verrou" class="panneau ct-verrou" hidden>
           <p><b>Historique verrouillé</b></p>
           <button type="button" class="btn-principal" id="ct-ouvrir">Déverrouiller</button>
@@ -2416,6 +2419,33 @@
   </div>
 
 
+  <div id="rw-voile" class="voile" hidden>
+    <section class="fiche-compte rw-fiche" role="dialog" aria-modal="true" aria-labelledby="rw-titre">
+      <button class="btn-icone fermer" id="rw-fermer" aria-label="Fermer">✕</button>
+      <h3 class="titre-voile" id="rw-titre">Déverrouiller l'historique</h3>
+      <form id="rw-form" autocomplete="off">
+        <div id="rw-creer" hidden><p class="aide">Choisissez un code d'au moins 6 chiffres. Il chiffre votre historique sur cet appareil. <b>Sans ce code, l'historique ne peut pas être récupéré</b> : personne, pas même l'administrateur, ne peut l'ouvrir.</p></div>
+        <div id="rw-ouvrir" hidden>
+          <button type="button" class="btn-principal rw-bio" id="rw-bio-ouvrir" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M9 9v1M15 9v1M12 9v4h-1M9 16c1.7 1.3 4.3 1.3 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> Face ID ou empreinte</button>
+          <p class="aide rw-ou">ou entrez votre code</p>
+        </div>
+        <div id="rw-champs">
+          <label for="rw-code">Code</label>
+          <input id="rw-code" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="12" placeholder="••••••">
+          <div id="rw-code2-bloc" hidden><label for="rw-code2">Confirmez le code</label>
+          <input id="rw-code2" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="12" placeholder="••••••"></div>
+          <p class="rw-erreur" id="rw-erreur" role="alert"></p>
+          <button type="submit" class="btn-principal" id="rw-ok">Continuer</button>
+          <button type="button" class="lien rw-oubli" id="rw-oubli" hidden>Code oublié ?</button>
+        </div>
+        <div id="rw-bio" hidden>
+          <p>Voulez-vous ouvrir l'historique avec <b>Face ID ou l'empreinte</b> de ce téléphone ? Votre code restera la clé de secours.</p>
+          <button type="button" class="btn-principal" id="rw-bio-oui">Activer Face ID ou l'empreinte</button>
+          <button type="button" class="btn-secondaire" id="rw-bio-non">Plus tard, le code suffit</button>
+        </div>
+      </form>
+    </section>
+  </div>
   <div id="ct-voile" class="voile" hidden>
     <section class="fiche-compte" role="dialog" aria-modal="true" aria-labelledby="ct-titre">
       <button class="btn-icone fermer" id="ct-fermer" aria-label="Fermer">✕</button>
@@ -2620,10 +2650,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=202612091430"></script>
+  <script src="config.js?v=202612100408"></script>
   <script src="assets/lib/supabase-2.45.4.js"></script>
-  <script src="i18n.js?v=202612091430"></script>
-  <script src="saison.js?v=202612091430"></script>
-  <script src="app.js?v=202612091430"></script>
+  <script src="i18n.js?v=202612100408"></script>
+  <script src="saison.js?v=202612100408"></script>
+  <script src="app.js?v=202612100408"></script>
 </body>
 </html>

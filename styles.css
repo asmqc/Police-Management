@@ -3524,3 +3524,14 @@ html[data-theme="dark"] .demande.parrainage .parr-mois b, html[data-style="nuit"
 
 /* Historique des constats : texte complet de l'article */
 .ct-detail .ct-texte-art { display: block; margin-top: 4px; font-size: .88rem; color: var(--fg-doux); white-space: pre-line; line-height: 1.45; }
+
+/* Historique des constats sur le web : code ou Face ID / empreinte */
+.rw-fiche { max-width: 420px; }
+.rw-fiche #rw-champs { display: grid; gap: 6px; }
+.rw-fiche input[type=password] { font-size: 1.4rem; letter-spacing: .35em; text-align: center; }
+.rw-fiche .rw-bio { width: 100%; display: flex; gap: 8px; align-items: center; justify-content: center; }
+.rw-fiche .rw-ou { text-align: center; margin: 8px 0 2px; }
+.rw-fiche .rw-erreur { min-height: 1.2em; margin: 2px 0; color: #c0392b; font-size: .88rem; }
+.rw-fiche #rw-bio { display: grid; gap: 8px; }
+.rw-fiche #rw-bio:not([hidden]) ~ * , .rw-fiche #rw-bio:not([hidden]) { }
+.rw-fiche .rw-oubli { justify-self: center; }
