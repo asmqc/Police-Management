@@ -8177,7 +8177,7 @@ Format :
      la date, le statut (émis / annulé ou retiré), l'article et la codification de chaque constat, avec une empreinte
      (SHA-256) du numéro pour ne pas compter deux fois le même constat. Aucun nom, plaque ni numéro en clair.
      Gardé sur cet appareil seulement. */
-  const sc = { mois: null, jour: null, dernier: null };
+  const sc = { mois: null, jour: null, dernier: null, attente: null };
   const cleStats = () => "pm-stats-csr-" + compteRegistre();
   const lireStats = () => { try { const d = JSON.parse(localStorage.getItem(cleStats()) || "null"); return d && d.v === 1 ? d : { v: 1, constats: {}, ajust: {} }; } catch { return { v: 1, constats: {}, ajust: {} }; } };
   const ecrireStats = (d) => { try { localStorage.setItem(cleStats(), JSON.stringify(d)); return true; } catch { toast("Enregistrement impossible sur cet appareil."); return false; } };
@@ -8245,7 +8245,7 @@ Format :
   }
   function initStatsCsr() {
     if (!sc.mois) sc.mois = aujourdhuiISO().slice(0, 7);
-    $("#sc-resultat").hidden = !sc.dernier;
+    if (sc.attente) rendreAttenteStats(); else $("#sc-resultat").hidden = true;
     rendreStatsCsr();
   }
   function statsParJour(d) {
@@ -8322,28 +8322,54 @@ Format :
       try { lignes = await lireTextePhoto(canvas); } catch { lignes = await lireTextePhoto(canvas, false); }
       const r = analyserStatsCsr(lignes);
       if (!r.rangees.length && !r.totaux) { etatP.textContent = "Aucun constat reconnu. Photographiez l'écran de vos constats émis bien en face, toute la liste visible, sans reflet."; return; }
-      const d = lireStats(); let nouveaux = 0, changes = 0;
-      for (const x of r.rangees) {
-        const k = await empreinte(x.no.slice(-10)), av = d.constats[k];
-        if (!av) nouveaux++; else if (av.s !== x.s || av.d !== x.d) changes++;
-        d.constats[k] = { d: x.d, s: x.s, art: x.art, cod: x.cod };
-      }
-      if (!ecrireStats(d)) return;
-      const e1 = r.rangees.filter((x) => x.s === "e").length, a1 = r.rangees.length - e1;
-      const jours = [...new Set(r.rangees.map((x) => x.d))].sort();
-      sc.dernier = true; sc.jour = jours[jours.length - 1] || sc.jour; if (sc.jour) sc.mois = sc.jour.slice(0, 7);
-      const ecart = r.totaux && ((r.totaux.e != null && r.totaux.e !== e1) || (r.totaux.a != null && r.totaux.a !== a1));
-      res.className = "sc-resultat" + (ecart ? " sc-ecart" : "");
-      res.innerHTML = `<b>${r.rangees.length} constat${r.rangees.length > 1 ? "s" : ""} lu${r.rangees.length > 1 ? "s" : ""} : ${e1} émis, ${a1} annulé${a1 > 1 ? "s" : ""} ou retiré${a1 > 1 ? "s" : ""}</b>`
-        + `<br>${nouveaux} nouveau${nouveaux > 1 ? "x" : ""}${changes ? `, ${changes} mis à jour` : ""}, ${r.rangees.length - nouveaux - changes} déjà compté${r.rangees.length - nouveaux - changes > 1 ? "s" : ""}${jours.length ? ` · ${jours.map((x) => new Date(x + "T12:00").toLocaleDateString("fr-CA", { day: "numeric", month: "long" })).join(", ")}` : ""}.`
-        + (() => { const a = {}; for (const x of r.rangees) if (x.art) a[x.art] = (a[x.art] || 0) + 1; const l = Object.entries(a).sort((u, v) => v[1] - u[1]); return l.length ? `<br>Articles : ${l.map(([k, n]) => `art. ${esc(k)} × ${n}`).join(", ")}${r.rangees.some((x) => !x.art) ? ` (${r.rangees.filter((x) => !x.art).length} non lu${r.rangees.filter((x) => !x.art).length > 1 ? "s" : ""})` : ""}.` : "<br>Articles non lus : reprenez la photo bien en face."; })()
-        + (ecart ? `<br>L'écran indique ${r.totaux.e ?? "?"} émis et ${r.totaux.a ?? "?"} annulé(s) ou retiré(s) : des lignes ont été mal lues. Reprenez la photo, ou corrigez le jour avec + et −.` : "");
-      res.hidden = false;
-      etatP.textContent = "La photo a été lue sur l'appareil, puis oubliée : aucun nom, plaque ni numéro n'est gardé.";
-      rendreStatsCsr();
+      // On montre d'abord ce qui a été lu : l'agent corrige un statut ou un article au besoin, puis enregistre
+      sc.attente = r;
+      rendreAttenteStats();
+      etatP.textContent = "La photo a été lue sur l'appareil, puis oubliée. Vérifiez la liste, corrigez au besoin, puis enregistrez.";
     } catch (err) {
       etatP.textContent = "Lecture impossible : " + String((err && err.message) || err).replace(/^Error:\s*/, "") + ".";
     } finally { if (canvas) { canvas.width = 0; canvas.height = 0; } lignes = null; $("#sc-photo").disabled = false; }
+  });
+  function rendreAttenteStats() {
+    const r = sc.attente, res = $("#sc-resultat"); if (!r) return;
+    const e1 = r.rangees.filter((x) => x.s === "e").length, a1 = r.rangees.length - e1;
+    const ecart = r.totaux && ((r.totaux.e != null && r.totaux.e !== e1) || (r.totaux.a != null && r.totaux.a !== a1));
+    res.className = "sc-resultat sc-attente" + (ecart ? " sc-ecart" : "");
+    res.innerHTML = `<b>${r.rangees.length} constat${r.rangees.length > 1 ? "s" : ""} lu${r.rangees.length > 1 ? "s" : ""} : ${e1} émis, ${a1} annulé${a1 > 1 ? "s" : ""} ou retiré${a1 > 1 ? "s" : ""}</b>`
+      + (r.totaux ? `<br><small>Le bas de l'écran indique ${r.totaux.e ?? "?"} émis et ${r.totaux.a ?? "?"} annulé(s) ou retiré(s)${ecart ? " : corrigez les lignes ci-dessous." : " : ça concorde."}</small>` : "")
+      + `<ul class="sc-lus">${r.rangees.map((x, i) => `<li><span class="sc-no">•••${esc(x.no.slice(-4))}</span>
+          <button type="button" class="sc-statut ${x.s === "a" ? "a" : "e"}" data-sc-bascule="${i}" aria-label="Changer le statut">${x.s === "a" ? "Annulé" : "Émis"}</button>
+          <input class="sc-art" data-sc-art="${i}" value="${esc(x.art)}" placeholder="art." inputmode="decimal" maxlength="7" aria-label="Article">
+          <small>${esc(new Date(x.d + "T12:00").toLocaleDateString("fr-CA", { day: "numeric", month: "short" }))}</small>
+          <button type="button" class="sc-retirer" data-sc-retirer="${i}" aria-label="Retirer cette ligne">✕</button></li>`).join("")}</ul>
+        <p class="aide">Touchez un statut pour le changer. ✕ retire une ligne mal lue.</p>
+        <div class="sc-attente-actions"><button type="button" class="btn-principal" id="sc-enregistrer">Enregistrer</button><button type="button" class="btn-secondaire" id="sc-abandon">Annuler</button></div>`;
+    res.hidden = false;
+  }
+  $("#sc-resultat").addEventListener("click", async (e) => {
+    const r = sc.attente;
+    const bs = e.target.closest("[data-sc-bascule]"); if (bs && r) { const x = r.rangees[+bs.dataset.scBascule]; x.s = x.s === "a" ? "e" : "a"; rendreAttenteStats(); return; }
+    const rt = e.target.closest("[data-sc-retirer]"); if (rt && r) { r.rangees.splice(+rt.dataset.scRetirer, 1); rendreAttenteStats(); return; }
+    if (e.target.closest("#sc-abandon")) { sc.attente = null; $("#sc-resultat").hidden = true; return; }
+    if (e.target.closest("#sc-enregistrer") && r) {
+      const d = lireStats(); let nouveaux = 0, changes = 0;
+      for (const x of r.rangees) {
+        const k = await empreinte(x.no.slice(-10)), av = d.constats[k];
+        if (!av) nouveaux++; else if (av.s !== x.s || av.d !== x.d || av.art !== x.art) changes++;
+        d.constats[k] = { d: x.d, s: x.s, art: x.art, cod: x.cod };
+      }
+      if (!ecrireStats(d)) return;
+      const jours = [...new Set(r.rangees.map((x) => x.d))].sort();
+      sc.jour = jours[jours.length - 1] || sc.jour; if (sc.jour) sc.mois = sc.jour.slice(0, 7);
+      sc.attente = null;
+      const res = $("#sc-resultat"); res.className = "sc-resultat";
+      res.innerHTML = `<b>Enregistré.</b> ${nouveaux} nouveau${nouveaux > 1 ? "x" : ""}${changes ? `, ${changes} mis à jour` : ""}, ${r.rangees.length - nouveaux - changes} déjà compté${r.rangees.length - nouveaux - changes > 1 ? "s" : ""}.`;
+      rendreStatsCsr();
+    }
+  });
+  $("#sc-resultat").addEventListener("change", (e) => {
+    const a = e.target.closest("[data-sc-art]"); if (!a || !sc.attente) return;
+    sc.attente.rangees[+a.dataset.scArt].art = a.value.trim().replace(",", ".");
   });
   let articlesCsr = null;
   async function remplirArticlesCsr() {
