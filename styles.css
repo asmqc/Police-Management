@@ -3828,3 +3828,10 @@ body.nav2 #hr-onglets-vue { display: none !important; }
 .ts-confirmer .tsa-question { margin: 2px 0 8px; font-weight: 800; color: #C81E3A; }
 .ts-confirmer h3 + .tsa-question { margin-top: 0; }
 .ts-confirmer ul + h3 { margin-top: 14px; }
+/* TS séparé du quart régulier, en dessous (détail de la journée) */
+.ag-quart.ag-ts { border-left: 4px solid #F0364F; background: color-mix(in srgb, #F0364F 7%, var(--surface)); }
+.ag-quart.ag-ts b { color: #C81E3A; }
+:root[data-theme="dark"] .ag-quart.ag-ts b { color: #FF7A8C; }
+.chip-grand.ts-chip { background: #F0364F; color: #fff; font-size: .95rem; box-shadow: 0 0 10px rgba(240,54,79,.35); }
+.ts-statut { font-weight: 800; color: #C81E3A; }
+.ts-statut.ok { color: #138A55; }
