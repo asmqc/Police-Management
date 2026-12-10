@@ -10299,6 +10299,120 @@ Format :
   $("#hph-suiv").addEventListener("click", () => { hp.hMois = isoPlus(hp.hMois, 32).slice(0, 7) + "-01"; rendreTsPoste(); });
   const jourLong = (iso) => new Date(iso + "T12:00").toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" });
   const jourCourt = (iso) => new Date(iso + "T12:00").toLocaleDateString("fr-CA", { weekday: "short", day: "numeric", month: "short" });
+  /* ---- Horaire du poste : page claire (grille jours × relèves) et PDF 8½ × 14 à afficher au poste ---- */
+  const NOMS_RELEVES = { J: "Jour", S: "Soir", N: "Nuit", X: "TS attribués" };
+  // heures d'une case : une seule ligne si tous ont les mêmes heures (différentes de la relève), sinon par personne
+  const heuresCase = (r, liste) => { const hs = [...new Set(liste.filter((c) => c.debut).map((c) => `${c.debut}–${c.fin}`))]; return hs.length === 1 && hs[0] !== r.heures && liste.every((c) => c.debut) ? hs[0] : null; };
+  function grilleHoraire(p) {
+    const jours = []; for (let d = p.debut; d <= p.fin && jours.length < 14; d = isoPlus(d, 1)) jours.push(d);
+    const nomDe = new Map(p.agents.map((a) => [normMat(a.matricule), (a.nom || "").split(" ").slice(-1)[0]]));
+    const parCode = new Map();
+    for (const q of p.quarts || []) {
+      if (!q.matricule) continue;
+      const c = /^[JSN]$/.test(q.code) ? q.code : q.code === "X" ? "X" : q.code || "?";
+      if (!parCode.has(c)) parCode.set(c, { code: c, cases: Object.fromEntries(jours.map((j) => [j, []])), heures: {} });
+      const r = parCode.get(c); if (!r.cases[q.jour]) continue;
+      r.cases[q.jour].push({ mat: q.matricule, nom: nomDe.get(normMat(q.matricule)) || "", debut: q.debut || "", fin: q.fin || "" });
+      const h = `${q.debut || ""}–${q.fin || ""}`; r.heures[h] = (r.heures[h] || 0) + 1;
+    }
+    const ordre = { J: 0, S: 1, N: 2, X: 3 };
+    const releves = [...parCode.values()].sort((a, b) => (ordre[a.code] ?? 9) - (ordre[b.code] ?? 9)).map((r) => {
+      const h = Object.keys(r.heures).sort((a, b) => r.heures[b] - r.heures[a])[0] || "";
+      for (const j of jours) r.cases[j].sort((a, b) => (a.debut + a.mat).localeCompare(b.debut + b.mat));
+      return { ...r, nom: NOMS_RELEVES[r.code] || `Code ${r.code}`, heures: h };
+    });
+    const ts = Object.fromEntries(jours.map((j) => [j, (hb.ts || []).filter((t) => t.jour === j).map((t) => ({ debut: t.debut, fin: t.fin, places: t.places, inscrits: t.inscrits.length }))]));
+    return { jours, releves, ts, aTs: (hb.ts || []).length > 0 };
+  }
+  const hMin = (h) => String(h || "").replace(/^0(\d)/, "$1").replace(":00", " h").replace(":", " h ");
+  const heuresTxtCourt = (h) => { const [a, b] = h.split("–"); return a && b ? `${hMin(a)} – ${hMin(b)}` : ""; };
+  function htmlGrilleHoraire(p) {
+    const g = grilleHoraire(p);
+    if (!g.releves.length) return "";
+    const jourT = (j) => { const d = new Date(j + "T12:00"); return `<b>${d.toLocaleDateString("fr-CA", { weekday: "short" }).replace(".", "")}</b><span>${d.getDate()} ${d.toLocaleDateString("fr-CA", { month: "short" }).replace(".", "")}</span>`; };
+    return `<section class="hp-poste">
+      <div class="hp-tete"><div><h3>Horaire du poste</h3><p class="aide">${esc(jourCourt(p.debut))} au ${esc(jourCourt(p.fin))}${etat.profil && etat.profil.unite ? " · " + esc(etat.profil.unite) : ""}</p></div>
+        <button type="button" class="btn-secondaire hp-pdf" id="hp-pdf"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 13h6M9 17h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> PDF 8½ × 14</button></div>
+      <div class="hp-defile"><table class="hp-table"><thead><tr><th></th>${g.jours.map((j) => `<th class="${[0, 6].includes(new Date(j + "T12:00").getDay()) ? "hp-fds" : ""}">${jourT(j)}</th>`).join("")}</tr></thead><tbody>
+      ${g.releves.map((r) => `<tr class="hp-r hp-${esc(r.code)}"><th><b>${esc(r.nom)}</b><small>${esc(heuresTxtCourt(r.heures))}</small></th>${g.jours.map((j) => { const hc = heuresCase(r, r.cases[j]); return `<td>${hc ? `<div class="hp-hcase">${esc(heuresTxtCourt(hc))}</div>` : ""}${r.cases[j].map((c) => `<div class="hp-agent"><b>${esc(c.mat)}</b>${c.nom ? `<small>${esc(c.nom)}</small>` : ""}${!hc && `${c.debut}–${c.fin}` !== r.heures && c.debut ? `<em>${esc(heuresTxtCourt(`${c.debut}–${c.fin}`))}</em>` : ""}</div>`).join("")}</td>`; }).join("")}</tr>`).join("")}
+      ${g.aTs ? `<tr class="hp-r hp-tsoff"><th><b>TS offerts</b><small>inscriptions</small></th>${g.jours.map((j) => `<td>${g.ts[j].map((t) => `<div class="hp-ts">${esc(heuresTxtCourt(`${t.debut}–${t.fin}`))}${t.places > 1 ? ` × ${t.places}` : ""}</div>`).join("")}</td>`).join("")}</tr>` : ""}
+      </tbody></table></div>
+      <p class="aide hp-note">Faites défiler de côté pour voir toute la semaine. Matricules lus sur la photo : vérifiez avant d'afficher.</p>
+    </section>`;
+  }
+  let jsPdfCharge = null;
+  const chargerJsPdf = () => jsPdfCharge || (jsPdfCharge = new Promise((ok, ko) => {
+    if (window.jspdf) return ok(window.jspdf);
+    const sc2 = document.createElement("script"); sc2.src = "assets/lib/jspdf-2.5.1.umd.min.js"; sc2.async = true;
+    sc2.onload = () => ok(window.jspdf); sc2.onerror = () => { jsPdfCharge = null; ko(new Error("module PDF indisponible")); };
+    document.head.appendChild(sc2);
+  }));
+  async function pdfHoraire(p) {
+    const { jsPDF } = await chargerJsPdf();
+    const g = grilleHoraire(p);
+    const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "legal" }); // 8½ × 14 po, à l'horizontale
+    const W = 1008, H = 612, M = 30, lab = 96, colW = (W - 2 * M - lab) / g.jours.length;
+    const unite = (etat.profil && etat.profil.unite) || "";
+    const titre = () => {
+      doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(20, 33, 61);
+      doc.text("Horaire du poste", M, M + 14);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(10.5); doc.setTextColor(90, 100, 115);
+      const d0 = new Date(p.debut + "T12:00"), d1 = new Date(p.fin + "T12:00"), f = { day: "numeric", month: "long" };
+      doc.text(`${unite ? unite + " · " : ""}du ${d0.toLocaleDateString("fr-CA", f)} au ${d1.toLocaleDateString("fr-CA", { ...f, year: "numeric" })}`, M, M + 30);
+      let y = M + 44;
+      doc.setFillColor(20, 33, 61); doc.rect(M, y, W - 2 * M, 30, "F");
+      doc.setTextColor(255, 255, 255);
+      g.jours.forEach((j, i) => {
+        const d = new Date(j + "T12:00"), x = M + lab + i * colW + colW / 2;
+        doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.text(d.toLocaleDateString("fr-CA", { weekday: "long" }).replace(/^./, (c) => c.toUpperCase()), x, y + 13, { align: "center" });
+        doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.text(d.toLocaleDateString("fr-CA", { day: "numeric", month: "long" }), x, y + 24, { align: "center" });
+      });
+      return y + 30;
+    };
+    const pied = () => {
+      const n = doc.getNumberOfPages();
+      for (let i = 1; i <= n; i++) {
+        doc.setPage(i); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(120, 125, 135);
+        doc.text("Confidentiel · usage interne du poste, ne pas diffuser. Vérifié par le gestionnaire avant l'affichage.", M, H - 16);
+        doc.text(`Police Management · ${new Date().toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" })} · page ${i} de ${n}`, W - M, H - 16, { align: "right" });
+      }
+    };
+    const couleurs = { J: [255, 244, 214], S: [222, 236, 252], N: [228, 226, 245], X: [255, 230, 226] };
+    let y = titre();
+    const lignes = [...g.releves.map((r) => ({ r })), ...(g.aTs ? [{ ts: true }] : [])];
+    lignes.forEach(({ r, ts }, k) => {
+      const nb = Math.max(1, ...g.jours.map((j) => { if (ts) return g.ts[j].length; const hc = heuresCase(r, r.cases[j]); return (hc ? 1 : 0) + r.cases[j].reduce((a, c) => a + (!hc && `${c.debut}–${c.fin}` !== r.heures && c.debut ? 2 : 1), 0); }));
+      const hR = Math.max(40, 12 + nb * 13);
+      if (y + hR > H - 34) { doc.addPage("legal", "landscape"); y = titre(); }
+      const fond = ts ? [255, 250, 235] : couleurs[r.code] || [242, 244, 247];
+      doc.setFillColor(...fond); doc.rect(M, y, lab, hR, "F");
+      if (k % 2) { doc.setFillColor(248, 249, 251); doc.rect(M + lab, y, W - 2 * M - lab, hR, "F"); }
+      doc.setDrawColor(205, 210, 218); doc.setLineWidth(0.6); doc.rect(M, y, W - 2 * M, hR);
+      for (let i = 0; i <= g.jours.length; i++) doc.line(M + lab + i * colW, y, M + lab + i * colW, y + hR);
+      doc.setTextColor(20, 33, 61); doc.setFont("helvetica", "bold"); doc.setFontSize(11.5);
+      doc.text(ts ? "TS offerts" : r.nom, M + 8, y + 16, { maxWidth: lab - 12 });
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(90, 100, 115);
+      doc.text(ts ? "inscriptions jusqu'au jeudi 17 h" : heuresTxtCourt(r.heures), M + 8, y + 28, { maxWidth: lab - 12 });
+      g.jours.forEach((j, i) => {
+        let yy = y + 15; const x = M + lab + i * colW + 7;
+        if (ts) { for (const t of g.ts[j]) { doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(160, 60, 30); doc.text(`TS ${heuresTxtCourt(`${t.debut}–${t.fin}`)}${t.places > 1 ? ` × ${t.places}` : ""}`, x, yy, { maxWidth: colW - 12 }); yy += 13; } return; }
+        const hc = heuresCase(r, r.cases[j]);
+        if (hc) { doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(160, 60, 30); doc.text(heuresTxtCourt(hc), x, yy); yy += 13; }
+        for (const c of r.cases[j]) {
+          doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(20, 33, 61); doc.text(c.mat, x, yy);
+          if (c.nom) { doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(90, 100, 115); doc.text(c.nom, x + doc.getTextWidth(c.mat) + 26, yy, { maxWidth: colW - 50 }); }
+          yy += 13;
+          if (!hc && `${c.debut}–${c.fin}` !== r.heures && c.debut) { doc.setFont("helvetica", "italic"); doc.setFontSize(8); doc.setTextColor(160, 60, 30); doc.text(heuresTxtCourt(`${c.debut}–${c.fin}`), x + 6, yy - 2); yy += 13; }
+        }
+      });
+      y += hR;
+    });
+    pied();
+    const nom = `horaire-poste-${p.debut}.pdf`, fichier = new File([doc.output("blob")], nom, { type: "application/pdf" });
+    if (navigator.canShare && navigator.canShare({ files: [fichier] })) { await navigator.share({ files: [fichier], title: "Horaire du poste" }).catch(() => {}); return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(fichier); a.download = nom; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
   const heuresQ = (q) => q.debut && q.fin ? `${q.debut}–${q.fin}` : "Heures à confirmer";
   async function chargerPoste(forcer) {
     if (!hp.debut) hp.debut = aujourdhuiISO();
@@ -10541,7 +10655,8 @@ Format :
     $("#hb-nb-ts").hidden = !hb.ts.length; $("#hb-nb-ts").textContent = hb.ts.length;
     const p = hb.plan;
     $("#hb-resultat").innerHTML = !p ? `<p class="vide">Aucun horaire lu. Touchez « Lire un horaire en photo ».</p>` : `
-      <h3 class="intertitre">Horaire du ${esc(jourCourt(p.debut))} au ${esc(jourCourt(p.fin))}</h3>
+      ${htmlGrilleHoraire(p)}
+      <h3 class="intertitre">Par patrouilleur</h3>
       <p class="aide">${p.agents.length} patrouilleur${p.agents.length > 1 ? "s" : ""} trouvé${p.agents.length > 1 ? "s" : ""} dans votre poste${hb.ts.length ? ` · ${hb.ts.length} TS offert${hb.ts.length > 1 ? "s" : ""} (onglet Temps supplémentaire)` : ""}.</p>
       ${p.inconnus.length ? `<div class="hb-alerte">${p.inconnus.length === 1 ? "Ce matricule lu ne correspond" : `Ces ${p.inconnus.length} matricules lus ne correspondent`} à aucun membre de votre poste : ${p.inconnus.map(([m]) => `<b>${esc(m)}</b>`).join(", ")}. Agent pas encore inscrit dans l'app, matricule absent de son compte, ou chiffre mal lu : vérifiez.</div>` : ""}
       ${p.agents.map((a) => `<article class="panneau hb-agent">
@@ -10606,6 +10721,12 @@ Format :
   });
   // Tout effacer : l'horaire lu, les TS, les inscriptions et l'attribution (deux touchers, pour éviter un effacement par erreur)
   let effacerArme = 0;
+  $("#hb-resultat").addEventListener("click", async (e) => {
+    const b = e.target.closest("#hp-pdf"); if (!b || !hb.plan) return;
+    const t = b.innerHTML; b.disabled = true; b.textContent = "Préparation du PDF…";
+    try { await pdfHoraire(hb.plan); } catch (x) { toast("PDF impossible : " + String((x && x.message) || x).replace(/^Error:\s*/, "")); }
+    finally { b.disabled = false; b.innerHTML = t; }
+  });
   $("#hb-effacer").addEventListener("click", () => {
     const b = $("#hb-effacer");
     if (Date.now() - effacerArme > 4000) { effacerArme = Date.now(); b.textContent = "Touchez encore pour tout effacer"; b.classList.add("hb-effacer-arme"); setTimeout(() => { if (Date.now() - effacerArme >= 4000) { b.textContent = "Tout effacer"; b.classList.remove("hb-effacer-arme"); } }, 4100); return; }

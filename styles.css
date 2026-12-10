@@ -3584,3 +3584,42 @@ html[data-theme="dark"] .sc-statut.a, html[data-style="nuit"] .sc-statut.a { col
 .sc-diag { margin: 8px 0; font-size: .8rem; }
 .sc-diag summary { cursor: pointer; color: var(--fg-doux); }
 .sc-diag pre { white-space: pre-wrap; word-break: break-word; font-size: .72rem; line-height: 1.35; max-height: 60vh; overflow: auto; background: var(--surface-2); padding: 8px; border-radius: 8px; }
+
+/* Horaire du poste : grille claire */
+.hp-poste { margin: 6px 0 16px; padding: 14px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--ligne); box-shadow: var(--ombre-carte); }
+.hp-tete { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+.hp-tete h3 { margin: 0; font-size: 1.1rem; }
+.hp-tete .aide { margin: 2px 0 0; }
+.hp-pdf { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; flex: none; }
+.hp-defile { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -14px; padding: 0 14px; }
+.hp-table { border-collapse: separate; border-spacing: 0; min-width: 1000px; width: 100%; font-size: .85rem; }
+.hp-table th, .hp-table td { border-bottom: 1px solid var(--ligne); border-right: 1px solid var(--ligne); padding: 6px 6px; vertical-align: top; text-align: left; }
+.hp-table thead th { position: sticky; top: 0; background: #14213d; color: #fff; text-align: center; border-color: #14213d; padding: 7px 4px; }
+.hp-table thead th b { display: block; text-transform: capitalize; font-size: .82rem; }
+.hp-table thead th span { font-size: .74rem; opacity: .85; }
+.hp-table thead th.hp-fds { background: #23345e; }
+.hp-table thead th:first-child { border-top-left-radius: 10px; background: transparent; border: 0; }
+.hp-table tbody th { position: sticky; left: 0; z-index: 1; width: 92px; min-width: 92px; background: var(--surface-2); }
+.hp-table tbody th b { display: block; font-size: .9rem; }
+.hp-table tbody th small { color: var(--fg-doux); font-size: .74rem; }
+.hp-J th { box-shadow: inset 4px 0 0 #e0a100; }
+.hp-S th { box-shadow: inset 4px 0 0 #2f6fd6; }
+.hp-N th { box-shadow: inset 4px 0 0 #6b4fc8; }
+.hp-X th, .hp-tsoff th { box-shadow: inset 4px 0 0 #c0392b; }
+.hp-agent { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; padding: 2px 0; }
+.hp-agent b { font-variant-numeric: tabular-nums; }
+.hp-agent small { color: var(--fg-doux); font-size: .74rem; }
+.hp-agent em { flex-basis: 100%; font-style: normal; font-size: .72rem; color: #b25a00; }
+.hp-ts { margin: 2px 0; padding: 2px 6px; border: 1px dashed #c0392b; border-radius: 6px; font-size: .76rem; color: #a3281c; white-space: nowrap; }
+html[data-theme="dark"] .hp-ts, html[data-style="nuit"] .hp-ts { color: #ff8a7a; border-color: #ff8a7a; }
+html[data-theme="dark"] .hp-agent em, html[data-style="nuit"] .hp-agent em { color: #f0b252; }
+.hp-note { margin: 8px 0 0; font-size: .78rem; }
+.hp-agent { white-space: nowrap; }
+.hp-hcase { font-size: .72rem; font-weight: 700; color: #b25a00; margin-bottom: 2px; }
+html[data-theme="dark"] .hp-hcase, html[data-style="nuit"] .hp-hcase { color: #f0b252; }
+.hp-poste { min-width: 0; max-width: 100%; overflow: hidden; box-sizing: border-box; }
+#hb-resultat, #hr-beta, #hb-horaire { min-width: 0; max-width: 100%; }
+.hp-agent { display: block; white-space: nowrap; }
+.hp-agent small { margin-left: 5px; }
+.hp-agent em { display: block; }
+.hp-tete { flex-wrap: wrap; }
