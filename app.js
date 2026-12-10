@@ -2806,8 +2806,35 @@ Question : ${question}
     rendreComparatif();
   }));
 
+  // ⋯ Plus (nouvelle barre, administrateur) : une carte par section; on touche la carte et ses options s'ouvrent
+  const ICONES_SECTIONS = {
+    Horaire: '<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/>',
+    Paie: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/>',
+    Terrain: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/>',
+    "Mon poste": '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 3-6 6.5-6s6.5 2.4 6.5 6M17 4.5a3.5 3.5 0 0 1 0 7M19 14c1.7.7 3 2.3 3 5"/>',
+    "Pour moi": '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+    "Mon compte et réglages": '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  };
+  function rendreFonctionsNav2() {
+    const z = $("#ac-fonctions");
+    z.innerHTML = GROUPES_FONCTIONS_NAV2.map(([titre, cles]) => {
+      const l = cles.filter(raccOffert);
+      if (!l.length) return "";
+      const apercu = l.map((k) => RACC_ACCUEIL[k].t).join(" · ");
+      return `<details class="fn-section">
+        <summary><span class="fn-sec-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONES_SECTIONS[titre] || ""}</svg></span>
+          <span class="fn-sec-txt"><b>${esc(titre)}</b><small>${esc(apercu)}</small></span><span class="fn-sec-nb">${l.length}</span><span class="fn-sec-chev" aria-hidden="true">›</span></summary>
+        <div class="fn-liste">${l.map((k) => { const r = RACC_ACCUEIL[k];
+          return `<button class="fn-ligne" data-racc="${k}"><span class="fn-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${r.i}</svg></span><span class="fn-txt"><b>${esc(r.t)}</b><small>${esc(r.s)}</small></span><span class="fn-chev" aria-hidden="true">›</span></button>`; }).join("")}</div>
+      </details>`;
+    }).join("");
+    // une seule section ouverte à la fois
+    $$(".fn-section", z).forEach((d) => d.addEventListener("toggle", () => { if (d.open) $$(".fn-section", z).forEach((x) => { if (x !== d) x.open = false; }); }));
+    $$("[data-racc]", z).forEach((b) => b.addEventListener("click", () => allerA(b.dataset.racc)));
+  }
   function rendreFonctions() {
-    $("#ac-fonctions").innerHTML = (nav2() ? GROUPES_FONCTIONS_NAV2 : GROUPES_FONCTIONS).map(([titre, cles]) => {
+    if (nav2()) return rendreFonctionsNav2();
+    $("#ac-fonctions").innerHTML = GROUPES_FONCTIONS.map(([titre, cles]) => {
       const l = cles.filter(raccOffert);
       if (!l.length) return "";
       // Liste groupée : une ligne par outil (icône, nom, description)

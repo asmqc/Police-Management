@@ -3651,3 +3651,19 @@ body.nav2 .nav1-seul { display: none !important; }
 body.nav2 .nav button[data-vue="paie"] { display: none !important; }
 body.nav2 .terrain-nav { display: none !important; }
 body.nav2 #hr-onglets-vue { display: none !important; }
+/* ⋯ Plus : sections repliables (nouvelle barre) */
+.fn-section { margin: 0 0 10px; border-radius: 18px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--ligne) 80%, transparent); overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.fn-section > summary { list-style: none; display: grid; grid-template-columns: 44px 1fr auto 18px; align-items: center; gap: 12px; padding: 14px 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.fn-section > summary::-webkit-details-marker { display: none; }
+.fn-sec-ico { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; background: color-mix(in srgb, var(--marque) 14%, transparent); color: var(--marque); }
+.fn-sec-ico svg { width: 24px; height: 24px; }
+.fn-sec-txt { min-width: 0; display: grid; gap: 2px; }
+.fn-sec-txt b { font-size: 1.02rem; }
+.fn-sec-txt small { color: var(--fg-doux); font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fn-sec-nb { font-size: .72rem; font-weight: 800; color: var(--fg-doux); background: color-mix(in srgb, var(--ligne) 60%, transparent); border-radius: 999px; padding: 2px 8px; }
+.fn-sec-chev { font-size: 1.4rem; color: var(--fg-doux); transition: transform .2s ease; line-height: 1; }
+.fn-section[open] > summary .fn-sec-chev { transform: rotate(90deg); }
+.fn-section[open] > summary { border-bottom: 1px solid color-mix(in srgb, var(--ligne) 70%, transparent); }
+.fn-section[open] > summary .fn-sec-txt small { display: none; }
+.fn-section .fn-liste { margin: 0; border: 0; border-radius: 0; box-shadow: none; animation: fn-ouvre .22s ease; }
+@keyframes fn-ouvre { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
