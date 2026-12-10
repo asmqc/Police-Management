@@ -8250,7 +8250,15 @@ Format :
     const garde = rangs.filter((r) => r.y < pied);
     const freq = {}; for (const r of garde) if (r.d) freq[r.d] = (freq[r.d] || 0) + 1;
     const jourCommun = Object.keys(freq).sort((a, b) => freq[b] - freq[a])[0] || aujourdhuiISO();
-    return { rangees: garde.map((r) => ({ no: r.no, s: r.s || "e", d: r.d || jourCommun, art: r.art || "", cod: r.cod || "" })), totaux: te || ta ? { e: te ? +te[1] : null, a: ta ? +ta[1] : null } : null };
+    // Diagnostic masqué (pour corriger la lecture sans voir de renseignement personnel) : seuls les statuts, codes,
+    // dates, en-têtes et les 4 derniers chiffres des numéros restent lisibles
+    const masquer = (t) => {
+      if (/^\s*\d{13,16}\s*$/.test(t.replace(/\s/g, ""))) return "•".repeat(6) + t.replace(/\s/g, "").slice(-4);
+      if (estStatut({ t }) || RE_CODE_INF.test(t) || RE_CODIF_SEULE.test(t) || /^[\d\s:.,-]+$/.test(t) || /num[ée]ro|statut|code d|date d|finalis|[ée]mis\s*:|retir[ée]\s*:/i.test(t)) return t;
+      return t.replace(/[A-Za-zÀ-ÿ0-9]/g, "•");
+    };
+    const diag = [...obs].sort((a, b) => yc(a) - yc(b) || a.x - b.x).map((o) => `${yc(o).toFixed(3)} · ${o.cx.toFixed(2)} · ${masquer(o.t)}`);
+    return { diag, pente: +pente.toFixed(3), rangees: garde.map((r) => ({ no: r.no, s: r.s || "e", d: r.d || jourCommun, art: r.art || "", cod: r.cod || "" })), totaux: te || ta ? { e: te ? +te[1] : null, a: ta ? +ta[1] : null } : null };
   }
   function initStatsCsr() {
     if (!sc.mois) sc.mois = aujourdhuiISO().slice(0, 7);
@@ -8353,6 +8361,7 @@ Format :
           <button type="button" class="sc-retirer" data-sc-retirer="${i}" aria-label="Retirer cette ligne">✕</button></li>`).join("")}</ul>
         <button type="button" class="lien" id="sc-ajouter-ligne">+ Ajouter un constat manquant</button>
         <p class="aide">Touchez un statut pour le changer. ✕ retire une ligne mal lue. « n° ? » : numéro illisible, la ligne compte quand même.</p>
+        <details class="sc-diag"><summary>Ce que l'iPhone a lu (noms et plaques masqués)</summary><p class="aide">Inclinaison ${r.pente} · ${(r.diag || []).length} morceaux de texte. Envoyez une capture de cette liste si la lecture est mauvaise.</p><pre>${esc((r.diag || []).join("\n"))}</pre></details>
         <div class="sc-attente-actions"><button type="button" class="btn-principal" id="sc-enregistrer">Enregistrer</button><button type="button" class="btn-secondaire" id="sc-abandon">Annuler</button></div>`;
     res.hidden = false;
   }

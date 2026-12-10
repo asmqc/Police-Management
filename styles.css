@@ -3581,3 +3581,6 @@ html[data-theme="dark"] .sc-statut.a, html[data-style="nuit"] .sc-statut.a { col
 .sc-art { width: 100%; font: inherit; font-size: .85rem; padding: 5px 6px; border-radius: 8px; border: 1px solid var(--ligne); background: var(--surface); color: var(--fg); }
 .sc-retirer { font: inherit; border: 0; background: none; color: var(--fg-doux); cursor: pointer; padding: 4px; }
 .sc-attente-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.sc-diag { margin: 8px 0; font-size: .8rem; }
+.sc-diag summary { cursor: pointer; color: var(--fg-doux); }
+.sc-diag pre { white-space: pre-wrap; word-break: break-word; font-size: .72rem; line-height: 1.35; max-height: 60vh; overflow: auto; background: var(--surface-2); padding: 8px; border-radius: 8px; }
