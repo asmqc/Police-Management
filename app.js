@@ -9441,7 +9441,8 @@ Format :
     if (res.borne && (res.autoroutier || res.borne.d <= 400)) {
       const [no, , dir] = res.borne.r, nr = nomRoute(no, rep), k = Math.round(res.borne.kmEstime * 10) / 10;
       const kmTxt = k % 1 ? k.toLocaleString("fr-CA", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : String(k);
-      tete = `<div class="fs-tete"><span class="fs-route">${esc(String(nr.court).replace(/^[A-Z]-/, ""))}</span><span class="fs-km"><small>Kilomètre</small><b>${esc(kmTxt)}</b></span>${dir ? `<span class="fs-dir"><small>Direction</small><b>${esc(dirNom(dir))}</b></span>` : ""}</div>`;
+      // même panneau vert que les bornes kilométriques (route en haut, kilomètre en gros)
+      tete = `<div class="fs-tete"><span class="borne fs-borne"><small>${esc(nr.court)}</small><b>${esc(kmTxt)}</b></span>${dir ? `<span class="fs-dir"><small>Direction</small><b>${esc(dirNom(dir))}</b></span>` : ""}</div>${nr.long ? `<p class="fs-nom">${esc(nr.long)}</p>` : ""}`;
       resume = `${nr.court} km ${kmTxt}${dir ? " direction " + dirNom(dir) : ""}`;
     }
     const corps = res.corps ? { nom: res.corps.nom, c: res.corps.couleur } : res.sq ? { nom: "Sûreté du Québec", c: "var(--sq)", poste: res.sq.NOM_UNIT } : null;
