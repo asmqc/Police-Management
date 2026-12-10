@@ -3835,3 +3835,21 @@ body.nav2 #hr-onglets-vue { display: none !important; }
 .chip-grand.ts-chip { background: #F0364F; color: #fff; font-size: .95rem; box-shadow: 0 0 10px rgba(240,54,79,.35); }
 .ts-statut { font-weight: 800; color: #C81E3A; }
 .ts-statut.ok { color: #138A55; }
+/* Fiche simple de la carte (administrateur, à l'essai) */
+.fs-titre { margin: 0 30px 8px 0; }
+.fs-tete { display: flex; align-items: center; gap: 12px; margin: 0 30px 10px 0; }
+.fs-route { min-width: 46px; text-align: center; background: #1F5FBF; color: #fff; border: 3px solid #fff; outline: 2px solid #1F5FBF; border-radius: 9px; padding: 4px 9px; font: 900 1.3rem var(--f-titre); }
+.fs-km small, .fs-dir small { display: block; font-size: .68rem; color: var(--fg-doux); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.fs-km b { font: 900 2.2rem/1 var(--f-titre); font-variant-numeric: tabular-nums; }
+.fs-dir { margin-left: auto; text-align: right; } .fs-dir b { font-size: 1.05rem; }
+.fs-corps { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: .98rem; margin: 4px 0; }
+.fs-corps i { flex: none; width: 12px; height: 12px; border-radius: 50%; }
+.fs-muni { display: flex; align-items: center; gap: 8px; color: var(--fg-doux); font-size: .92rem; }
+.fs-code { margin-left: auto; border: 0; background: var(--surface-2, #F1F3F7); color: var(--fg); border-radius: 8px; padding: 5px 9px; font-weight: 800; font-size: .85rem; cursor: pointer; }
+.fs-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.fs-btn { border: 0; border-radius: 12px; padding: 11px 0; font-weight: 800; font-size: .9rem; background: var(--surface-2, #F1F3F7); color: var(--fg); cursor: pointer; }
+.fs-btn.fort { background: #14203A; color: #fff; }
+:root[data-theme="dark"] .fs-btn.fort { background: #F2B33D; color: #14203A; }
+.fs-aller { display: flex; gap: 8px; margin-top: 8px; } .fs-aller a { flex: 1; text-align: center; padding: 9px 0; border-radius: 10px; border: 1px solid var(--ligne); font-weight: 700; text-decoration: none; color: var(--fg); }
+.fs-details { margin-top: 10px; } .fs-details summary { cursor: pointer; color: var(--bleu, #2F6FEB); font-weight: 700; font-size: .9rem; text-align: center; padding: 4px 0; }
+.fs-details[open] summary { margin-bottom: 6px; }

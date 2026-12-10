@@ -9413,6 +9413,7 @@ Format :
     }
     lignes.push(["Coordonnées", `<span class="ref">${res.lat.toFixed(5)}, ${res.lon.toFixed(5)}</span>`]);
     const f = $("#fiche-lieu");
+    if (nav2()) { ficheSimple(f, res, titre, lignes, rep); return; }
     f.innerHTML = `<button class="btn-icone fermer" aria-label="Fermer">✕</button>
       <h4>${esc(titre || "Ce point")}</h4>
       ${repere}
@@ -9427,6 +9428,40 @@ Format :
     // Adresse complète avec code postal (arrive après coup)
     const cible = $("[data-adresse-lieu]", f);
     adresseComplete(res.lat, res.lon).then((a) => {
+      if (!cible.isConnected) return;
+      if (!a || !a.complet) { cible.textContent = "Aucune adresse civique à cet endroit"; return; }
+      cible.innerHTML = `${esc(a.rue || "")}${a.rue ? "<br>" : ""}${esc([a.ville, a.province ? `(${a.province})` : ""].filter(Boolean).join(" "))}${a.cp ? `<br><b class="code-postal">${esc(a.cp)}</b>` : ""} <button class="lien" data-copier-adr>Copier</button>`;
+      $("[data-copier-adr]", cible).addEventListener("click", () => copier(a.complet));
+    }).catch(() => { if (cible.isConnected) cible.textContent = "Adresse non disponible pour le moment"; });
+  }
+  // Fiche simple (administrateur, à l'essai) : le kilomètre en gros comme un panneau, le corps et le poste, la municipalité
+  // et son code, trois gros boutons; tout le reste sous « Plus de détails »
+  function ficheSimple(f, res, titre, lignes, rep) {
+    let tete = `<h4 class="fs-titre">${esc(titre || "Ce point")}</h4>`, resume = "";
+    if (res.borne && (res.autoroutier || res.borne.d <= 400)) {
+      const [no, , dir] = res.borne.r, nr = nomRoute(no, rep), k = Math.round(res.borne.kmEstime * 10) / 10;
+      const kmTxt = k % 1 ? k.toLocaleString("fr-CA", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : String(k);
+      tete = `<div class="fs-tete"><span class="fs-route">${esc(String(nr.court).replace(/^[A-Z]-/, ""))}</span><span class="fs-km"><small>Kilomètre</small><b>${esc(kmTxt)}</b></span>${dir ? `<span class="fs-dir"><small>Direction</small><b>${esc(dirNom(dir))}</b></span>` : ""}</div>`;
+      resume = `${nr.court} km ${kmTxt}${dir ? " direction " + dirNom(dir) : ""}`;
+    }
+    const corps = res.corps ? { nom: res.corps.nom, c: res.corps.couleur } : res.sq ? { nom: "Sûreté du Québec", c: "var(--sq)", poste: res.sq.NOM_UNIT } : null;
+    const muni = res.muni ? res.muni : res.municipalite ? { nom: res.municipalite.nom } : null;
+    resume = [resume, muni ? `${muni.nom}${muni.code ? ` (${muni.code})` : ""}` : "", `${res.lat.toFixed(5)}, ${res.lon.toFixed(5)}`].filter(Boolean).join(" · ");
+    const ll = `${(+res.lat).toFixed(6)},${(+res.lon).toFixed(6)}`;
+    f.innerHTML = `<button class="btn-icone fermer" aria-label="Fermer">✕</button>${tete}
+      ${corps ? `<div class="fs-corps"><i style="background:${corps.c}"></i><span>${esc(corps.nom)}${corps.poste ? ` · ${esc(corps.poste)}` : ""}</span></div>` : `<div class="fs-corps"><span>Hors des territoires connus</span></div>`}
+      ${muni ? `<div class="fs-muni"><span>${esc(muni.nom)}</span>${muni.code ? `<button type="button" class="fs-code" data-copier-code="${esc(muni.code)}">${esc(muni.code)} · copier</button>` : ""}</div>` : ""}
+      <div class="fs-actions"><button type="button" class="fs-btn fort" data-fs-aller>Y aller</button><button type="button" class="fs-btn" data-fs-copier>Copier</button><button type="button" class="fs-btn" data-fs-partager>Partager</button></div>
+      <div class="fs-aller" hidden><a href="https://maps.apple.com/?daddr=${ll}&dirflg=d" target="_blank" rel="noopener">Plans</a><a href="https://www.google.com/maps/dir/?api=1&destination=${ll}" target="_blank" rel="noopener">Google Maps</a><a href="https://waze.com/ul?ll=${ll}&navigate=yes" target="_blank" rel="noopener">Waze</a></div>
+      <details class="fs-details"><summary>Plus de détails</summary>${lignes.map(([a2, b]) => `<div class="ligne-info"><span>${a2}</span><span>${b}</span></div>`).join("")}</details>`;
+    f.hidden = false;
+    $(".fermer", f).addEventListener("click", () => (f.hidden = true));
+    $("[data-fs-aller]", f).addEventListener("click", () => { const z = $(".fs-aller", f); z.hidden = !z.hidden; });
+    $("[data-fs-copier]", f).addEventListener("click", () => copier(resume));
+    $("[data-fs-partager]", f).addEventListener("click", () => partagerPoint(res.lat, res.lon, titre));
+    $$("[data-copier-code]", f).forEach((b) => b.addEventListener("click", () => copier(b.dataset.copierCode)));
+    const cible = $("[data-adresse-lieu]", f);
+    if (cible) adresseComplete(res.lat, res.lon).then((a) => {
       if (!cible.isConnected) return;
       if (!a || !a.complet) { cible.textContent = "Aucune adresse civique à cet endroit"; return; }
       cible.innerHTML = `${esc(a.rue || "")}${a.rue ? "<br>" : ""}${esc([a.ville, a.province ? `(${a.province})` : ""].filter(Boolean).join(" "))}${a.cp ? `<br><b class="code-postal">${esc(a.cp)}</b>` : ""} <button class="lien" data-copier-adr>Copier</button>`;
