@@ -8206,15 +8206,23 @@ Format :
     ec.sort((a, b) => a - b); const pas = ec.length ? ec[Math.floor(ec.length / 2)] : 0.02;
     const proche = (o) => { let m = null, d = Infinity; for (const r of rangs) { const e = Math.abs(r.y - yc(o)); if (e < d) { d = e; m = r; } } return m && d < pas * 0.6 ? m : null; };
     // pied de liste : « Émis : 9 » et « Annulé / Retiré : 1 »
-    const tout = [...obs].sort((a, b) => yc(a) - yc(b) || a.x - b.x).map((o) => o.t).join(" ");
-    const te = normIA(tout).match(/\bemis\s*:\s*(\d{1,4})\b/), ta = normIA(tout).match(/annule\s*\/?\s*retire\s*:\s*(\d{1,4})\b/);
+    const tout = [...obs].sort((a, b) => (Math.abs(yc(a) - yc(b)) < 0.006 ? a.x - b.x : yc(a) - yc(b))).map((o) => o.t).join(" ");
+    const te = normIA(tout).match(/\bemis\s*:\s*(\d{1,4})\b/), ta = normIA(tout).match(/retire\s*:\s*(\d{1,4})\b/);
     const pied = Math.max(...obs.filter((o) => /:\s*\d/.test(o.t) && /mis|annul|retir/i.test(o.t)).map((o) => yc(o)), Infinity);
+    // Statuts : « Demande d'annulation », « Annulé », « Demande de retrait », « Retiré » = annulés ou retirés; « Émis » = émis.
+    // Le pied de liste (« Émis : 9 », « Annulé / Retiré : 1 ») et les en-têtes ne sont jamais pris pour une rangée.
+    const basListe = rangs.length ? rangs[rangs.length - 1].y + pas * 0.7 : Infinity;
+    const horsListe = (o) => yc(o) <= hautTable || yc(o) > basListe || /:\s*\d|:\s*$/.test(o.t) || /annul[ée]*\s*\/|\/\s*retir/i.test(o.t) || /statut|constats? [ée]mis|session|derniers jours/i.test(o.t);
+    const estStatut = (o) => /annul|retir|retrait|\bemis\b|\bdemande\b/.test(normIA(o.t));
+    const morceauxS = obs.filter((o) => !horsListe(o) && estStatut(o)).sort((a, b) => yc(a) - yc(b));
+    const groupesS = [];
+    for (const o of morceauxS) { const g = groupesS[groupesS.length - 1]; if (g && yc(o) - g.y < pas * 0.4) g.t += " " + o.t; else groupesS.push({ y: yc(o), t: o.t }); }
+    const statutDe = (t) => (/annul|retir|retrait|\bdemande\b/.test(normIA(t)) ? "a" : "e");
+    if (groupesS.length === rangs.length) groupesS.forEach((g, i) => (rangs[i].s = statutDe(g.t))); // un statut par rangée : dans l'ordre
+    else for (const g of groupesS) { const r = proche({ cx: 0, cy: g.y + pente * 0 }); if (r) r.s = statutDe(g.t) === "a" || r.s !== "a" ? statutDe(g.t) : r.s; }
     for (const o of obs) {
-      if (yc(o) <= hautTable || /:\s*\d/.test(o.t) || /statut|constats? [ée]mis|session/i.test(o.t)) continue;
+      if (horsListe(o)) continue;
       const r = proche(o); if (!r) continue;
-      const n = normIA(o.t);
-      // « Demande d'annulation », « Annulé », « Demande de retrait », « Retiré » : tous comptés comme annulés ou retirés
-      if (/annul|retir|retrait/.test(n)) r.s = "a"; else if (/\bemis\b/.test(n) && !r.s) r.s = "e";
       const d = o.t.match(/(20\d\d)-(\d\d)-(\d\d)/); if (d && !r.d && dateValide(+d[1], +d[2], +d[3])) r.d = `${d[1]}-${d[2]}-${d[3]}`;
       const c = o.t.match(RE_CODE_INF);
       if (c && !r.art) { r.art = c[1].replace(",", "."); r.cod = c[2]; r.vu = true; }
