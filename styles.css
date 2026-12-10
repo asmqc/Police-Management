@@ -3631,7 +3631,8 @@ html[data-theme="dark"] .hp-hcase, html[data-style="nuit"] .hp-hcase { color: #f
 .lien-discret { background: none; border: 0; padding: 4px 0; color: var(--accent, #2b67d6); font: inherit; font-size: .85rem; text-decoration: underline; cursor: pointer; }
 .pub-table .pq-cat { min-width: 120px; padding: 6px; font-size: .82rem; border-radius: 8px; }
 .hp-cats { list-style: none; margin: 4px 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .8rem; }
-.hp-cats li { display: flex; align-items: center; gap: 6px; }
+.hp-cats li { display: inline-flex; align-items: center; padding: 3px 9px; font-size: .76rem; border-radius: 7px; background: var(--cat); color: #16203a; font-weight: 700; border: 1px solid rgba(0,0,0,.15); }
+.hp-cats li.hp-fonce { color: #fff; }
 .hp-cats .hp-num { width: 18px; height: 18px; font-size: .66rem; }
-.hp-agent.hp-cat { background: color-mix(in srgb, var(--cat) 55%, transparent); border-radius: 6px; padding: 1px 4px; }
-.hp-agent .hp-num, .hp-ts .hp-num { width: 16px; height: 16px; font-size: .6rem; margin-right: 4px; vertical-align: middle; }
+.hp-agent.hp-cat { background: color-mix(in srgb, var(--cat) 70%, transparent); border-radius: 6px; padding: 1px 4px; box-shadow: inset -6px 0 0 var(--cat); }
+.hp-ts .hp-num { width: 10px; height: 10px; margin-right: 4px; vertical-align: middle; }
