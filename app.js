@@ -2754,7 +2754,7 @@ Question : ${question}
   ];
   // Nouvelle barre (administrateur) : ce qui n'est plus dans la barre du bas est ici
   const GROUPES_FONCTIONS_NAV2 = [
-    ["Horaire", ["heures", "partage", "posteh", "tsposte", "betaposte"]],
+    ["Horaire", ["heures", "posteh", "tsposte", "betaposte"]],
     ["Paie", ["paie", "ts", "depenses", "convention", "comparatif"]],
     ["Terrain", ["vitesse", "meteo", "corps", "position", "constats", "statscsr"]],
     ["Mon poste", ["feuille", "forum", "idees"]],
