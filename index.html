@@ -35,7 +35,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://skafnhlxlptmykboqzfq.supabase.co" crossorigin>
   <link rel="stylesheet" href="assets/polices/polices.css">
-  <link rel="stylesheet" href="styles.css?v=202612100418">
+  <link rel="stylesheet" href="styles.css?v=202612100426">
 </head>
 <body>
   <!-- Chargement -->
@@ -666,6 +666,34 @@
 
     <!-- Vue CSR -->
     <!-- Historique des constats : onglet à part (app iPhone et iPad : Face ID natif; site, app web et Android : chiffré dans le navigateur) -->
+    <!-- Statistiques CSR : constats émis et annulés ou retirés, jour par jour (sur l'appareil seulement) -->
+    <section id="vue-statscsr" class="vue" hidden>
+      <div class="vue-tete"><h2>Statistiques CSR</h2><p class="ref">Vos constats émis et annulés ou retirés, jour par jour. Sur cet appareil seulement.</p></div>
+      <div class="panneau sc-lire">
+        <p><b>Photographiez l'écran de vos constats émis</b> (toute la liste visible, bien en face) : l'app compte les constats émis et ceux annulés ou retirés, par jour. Reprenez une photo quand vous voulez : un constat déjà compté ne l'est pas deux fois.</p>
+        <div class="photo-choix"><button type="button" class="btn-principal" id="sc-photo">Prendre une photo</button><button type="button" class="btn-secondaire" id="sc-photo-galerie-btn">Choisir une photo</button></div>
+        <input type="file" id="sc-photo-fichier" accept="image/*" capture="environment" hidden><input type="file" id="sc-photo-galerie" accept="image/*" hidden>
+        <p class="aide" id="sc-photo-etat">La photo est lue sur cet appareil, puis oubliée : seuls la date, le statut, l'article et la codification de chaque constat sont gardés. Aucun nom, plaque ni numéro de constat.</p>
+        <div id="sc-resultat" class="sc-resultat" role="status" hidden></div>
+      </div>
+      <div class="panneau sc-cal">
+        <div class="sc-cal-tete"><button type="button" class="btn-icone" id="sc-prec" aria-label="Mois précédent">‹</button><h3 id="sc-mois"></h3><button type="button" class="btn-icone" id="sc-suiv" aria-label="Mois suivant">›</button></div>
+        <div class="sc-totaux"><div><b id="sc-total-e">0</b><small>émis</small></div><div class="sc-a"><b id="sc-total-a">0</b><small>annulés ou retirés</small></div></div>
+        <p class="aide sc-taux" id="sc-taux"></p>
+        <div class="sc-grille" id="sc-grille"></div>
+        <p class="aide sc-legende"><b>Chiffre foncé</b> : émis · <span class="sc-rouge">chiffre rouge</span> : annulés ou retirés. Touchez un jour pour le détail.</p>
+        <div id="sc-detail" class="sc-detail" hidden>
+          <h4 id="sc-detail-titre"></h4>
+          <div class="sc-ajust"><span>Émis</span><button type="button" class="btn-icone" data-sc-ajust="e:-1" aria-label="Un émis de moins">−</button><b id="sc-detail-e">0</b><button type="button" class="btn-icone" data-sc-ajust="e:1" aria-label="Un émis de plus">+</button></div>
+          <div class="sc-ajust"><span>Annulés ou retirés</span><button type="button" class="btn-icone" data-sc-ajust="a:-1" aria-label="Un annulé de moins">−</button><b id="sc-detail-a">0</b><button type="button" class="btn-icone" data-sc-ajust="a:1" aria-label="Un annulé de plus">+</button></div>
+          <p class="aide" id="sc-detail-arts"></p>
+          <button type="button" class="lien rouge" id="sc-effacer-jour">Effacer ce jour</button>
+        </div>
+      </div>
+      <div class="panneau"><h3 class="intertitre">Articles du mois</h3><ul class="sc-articles" id="sc-articles"></ul></div>
+      <p class="ct-pied"><button type="button" class="lien rouge" id="sc-tout-effacer">Effacer toutes mes statistiques</button></p>
+    </section>
+
     <section id="vue-constats" class="vue" hidden>
       <div class="vue-tete"><h2>Historique des constats</h2><p class="ref">Vos constats, classés par type et catégorie. Sur cet appareil seulement.</p></div>
       <div id="csr-constats" class="constats">
@@ -2650,10 +2678,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=202612100418"></script>
+  <script src="config.js?v=202612100426"></script>
   <script src="assets/lib/supabase-2.45.4.js"></script>
-  <script src="i18n.js?v=202612100418"></script>
-  <script src="saison.js?v=202612100418"></script>
-  <script src="app.js?v=202612100418"></script>
+  <script src="i18n.js?v=202612100426"></script>
+  <script src="saison.js?v=202612100426"></script>
+  <script src="app.js?v=202612100426"></script>
 </body>
 </html>

@@ -654,7 +654,7 @@
     document.body.classList.toggle("a-convention", accesConvention());
     if (depart === "convention" && p.role !== "admin") await chargerMaConvention(); else chargerMaConvention();
     signalerActivite();
-    afficherVue(["accueil", "csr", "carte", "corps", "meteo", "paie", "horaire", "messages", "compte", "reglages", "aide", "admin", "forum", "idees", "convention", "feuille", "soutien", "apropos", "fonctions", "entreprises", "comparatif", "constats"].includes(depart) && (depart !== "admin" || p.role === "admin") && (depart !== "convention" || accesConvention()) ? depart : "accueil");
+    afficherVue(["accueil", "csr", "carte", "corps", "meteo", "paie", "horaire", "messages", "compte", "reglages", "aide", "admin", "forum", "idees", "convention", "feuille", "soutien", "apropos", "fonctions", "entreprises", "comparatif", "constats", "statscsr"].includes(depart) && (depart !== "admin" || p.role === "admin") && (depart !== "convention" || accesConvention()) ? depart : "accueil");
     chargerCorps();
     etat.paie = undefined; chargerPaie().catch(() => {});
     compterMessages();
@@ -678,7 +678,7 @@
   /* ---------------- Confirmation du courriel ----------------
      Un policier approuvé entre dans l'app même sans avoir confirmé son courriel,
      mais la carte, le CSR et les territoires restent verrouillés jusqu'à la confirmation. */
-  const VUES_VERROU = ["csr", "carte", "corps", "feuille", "constats"];
+  const VUES_VERROU = ["csr", "carte", "corps", "feuille", "constats", "statscsr"];
   const courrielVerifie = () => !!(etat.profil && etat.profil.courriel_verifie_le);
   async function verifierCourriel() {
     if (!etat.profil || etat.profil.courriel_verifie_le) return;
@@ -1550,6 +1550,7 @@ Question : ${question}
     if (nom !== "admin") compterSection(nom === "horaire" && hr.onglet === "stats" && stats.contexte === "paie" ? "paie" : nom);
     if (nom === "csr") initCsr();
     if (nom === "constats") initConstats();
+    if (nom === "statscsr") initStatsCsr();
     if (nom === "carte") {
       // Leaflet est chargé seulement quand la carte sert (premier affichage plus rapide)
       if (!etat.carte && !etat.placer) etat.placer = (...args) => { etat.placerAttente = args; };
@@ -1697,7 +1698,7 @@ Question : ${question}
     const v = etat.vue;
     if (appIOSAncienne && ["carte", "corps", "meteo"].includes(v)) return "carte";
     if ((v === "horaire" && hr.onglet === "stats" && contexteStats() === "paie") || v === "convention") return "paie";
-    if (["forum", "feuille", "messages", "idees", "entreprises", "soutien", "reglages", "compte", "apropos", "comparatif", "constats"].includes(v)) return "fonctions"; // l'onglet Poste est remplacé par Fonctionnalités
+    if (["forum", "feuille", "messages", "idees", "entreprises", "soutien", "reglages", "compte", "apropos", "comparatif", "constats", "statscsr"].includes(v)) return "fonctions"; // l'onglet Poste est remplacé par Fonctionnalités
     if (v === "horaire" && (hr.onglet === "poste" || hr.onglet === "ts")) return "horaire";
     if (["csr", "carte", "corps", "meteo"].includes(v)) return "csr";
     return v;
@@ -2700,6 +2701,7 @@ Question : ${question}
   /* Accueil : 4 raccourcis choisis par chaque membre (gardés sur l'appareil) */
   const RACC_ACCUEIL = {
     csr: { t: "Chercher un article", s: "Lois et règlements", i: '<path d="M5 4h10l4 4v12H5zM15 4v4h4M8 12h8M8 16h6"/>' },
+    statscsr: { t: "Statistiques CSR", s: "Constats émis et annulés, jour par jour", i: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>' },
     constats: { t: "Historique des constats", s: "Photo du constat, sur l'appareil seulement", i: '<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 11h6M9 15h4"/><circle cx="17.5" cy="17.5" r="3.2"/><path d="M17.5 16v1.5l1 .8"/>', constats: true },
     vitesse: { t: "Vitesses", s: "Amende, points, grand excès", i: '<path d="M12 14l4-4M4 18a9 9 0 1 1 16 0"/>' },
     paie: { t: "Ma paie", s: "Paie, banques, réclamations", i: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5v5M17.5 9.5v5"/>', paie: true },
@@ -2726,7 +2728,7 @@ Question : ${question}
   // Onglet « Fonctionnalités » de l'accueil : tous les outils, regroupés
   const GROUPES_FONCTIONS = [
     ["Pour moi", ["entreprises", "soutien"]],
-    ["Terrain", ["csr", "constats", "vitesse", "position", "carte", "corps", "meteo"]],
+    ["Terrain", ["csr", "constats", "statscsr", "vitesse", "position", "carte", "corps", "meteo"]],
     ["Horaire et paie", ["horaire", "paie", "ts", "depenses", "convention", "comparatif"]],
     ["Mon poste", ["feuille", "forum", "idees"]],
     ["Mon compte et réglages", ["reglages", "compte", "apropos"]],
@@ -3016,6 +3018,7 @@ Question : ${question}
   function allerA(cible) {
     if (cible === "vitesse") { afficherVue("csr"); ongletLois("vitesse"); majOngletCourant(); return; }
     if (cible === "constats") { afficherVue("constats"); return; }
+    if (cible === "statscsr") { afficherVue("statscsr"); return; }
     if (cible === "position") { afficherVue("carte"); setTimeout(() => $("#btn-position").click(), 300); return; }
     if (cible === "paie" || MODES_PAIE.includes(cible)) { ouvrirPaie(cible === "paie" ? (estSQ() ? "paie" : "ts") : cible); return; }
     afficherVue(cible);
@@ -6230,7 +6233,7 @@ Format :
     }));
   }
   // Bilan (tableau de bord) : agrégats seulement, aucun suivi individuel
-  const NOMS_SECTIONS = { accueil: "Accueil", paie: "Paie (onglet)", meteo: "Météo et 511", csr: "Lois · articles", "lois-vitesse": "Lois · vitesses", "lois-frais": "Lois · frais judiciaires", "lois-favoris": "Lois · favoris", "lois-constats": "Lois · historique des constats", constats: "Historique des constats",
+  const NOMS_SECTIONS = { accueil: "Accueil", paie: "Paie (onglet)", meteo: "Météo et 511", csr: "Lois · articles", "lois-vitesse": "Lois · vitesses", "lois-frais": "Lois · frais judiciaires", "lois-favoris": "Lois · favoris", "lois-constats": "Lois · historique des constats", constats: "Historique des constats", statscsr: "Statistiques CSR",
     carte: "Carte", horaire: "Horaire", "stats-paie": "Paie", "stats-banques": "Banques", "stats-ts": "Temps supplémentaire", "stats-depenses": "Dépenses", "stats-retraite": "Retraite", "stats-mois": "Heures du mois", "stats-annee": "Année",
     feuille: "Feuille de poste", "horaire-poste": "Horaire du poste", "ts-poste": "TS du poste", forum: "Forum", messages: "Messages", convention: "Contrat de travail", compte: "Réglages", idees: "Idées", corps: "Corps de police" };
   async function rendreBilanAdmin() {
@@ -8168,6 +8171,155 @@ Format :
       lignes = null;
       btn.disabled = false;
     }
+  });
+  /* ---------------- Statistiques CSR : constats émis et annulés ou retirés, jour par jour ----------------
+     L'agent photographie l'écran de ses constats émis. La photo est lue sur l'appareil puis oubliée : on ne garde que
+     la date, le statut (émis / annulé ou retiré), l'article et la codification de chaque constat, avec une empreinte
+     (SHA-256) du numéro pour ne pas compter deux fois le même constat. Aucun nom, plaque ni numéro en clair.
+     Gardé sur cet appareil seulement. */
+  const sc = { mois: null, jour: null, dernier: null };
+  const cleStats = () => "pm-stats-csr-" + compteRegistre();
+  const lireStats = () => { try { const d = JSON.parse(localStorage.getItem(cleStats()) || "null"); return d && d.v === 1 ? d : { v: 1, constats: {}, ajust: {} }; } catch { return { v: 1, constats: {}, ajust: {} }; } };
+  const ecrireStats = (d) => { try { localStorage.setItem(cleStats(), JSON.stringify(d)); return true; } catch { toast("Enregistrement impossible sur cet appareil."); return false; } };
+  async function empreinte(t) { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pm-stats|" + t)); return [...new Uint8Array(h)].slice(0, 10).map((b) => b.toString(16).padStart(2, "0")).join(""); }
+  function analyserStatsCsr(lignes) {
+    const obs = (lignes || []).filter((l) => l && l.t && l.t.trim()).map((l) => ({ t: l.t.trim(), cx: l.x + (l.w || 0) / 2, cy: l.y + (l.h || 0) / 2, x: l.x, h: l.h || 0.01 }));
+    // inclinaison de la photo : en-têtes « Numéro de constat » et « Date d'infraction » sur une même rangée
+    const tN = obs.find((o) => /num[ée]ro de constat|num[ée]ro/i.test(o.t)), tD = obs.find((o) => /date d.?infraction/i.test(o.t));
+    const pente = tN && tD && Math.abs(tD.cx - tN.cx) > 0.2 ? (tD.cy - tN.cy) / (tD.cx - tN.cx) : 0;
+    const yc = (o) => o.cy - pente * o.cx;
+    const hautTable = tN ? yc(tN) : -1;
+    // une rangée par numéro de constat (13 à 16 chiffres)
+    const rangs = [];
+    for (const o of obs) for (const m of o.t.replace(/\s(?=\d)/g, "").matchAll(/\d{13,16}/g)) if (yc(o) > hautTable) rangs.push({ no: m[0], y: yc(o), x: o.cx });
+    rangs.sort((a, b) => a.y - b.y);
+    const ec = []; for (let i = 1; i < rangs.length; i++) ec.push(rangs[i].y - rangs[i - 1].y);
+    ec.sort((a, b) => a - b); const pas = ec.length ? ec[Math.floor(ec.length / 2)] : 0.02;
+    const proche = (o) => { let m = null, d = Infinity; for (const r of rangs) { const e = Math.abs(r.y - yc(o)); if (e < d) { d = e; m = r; } } return m && d < pas * 0.6 ? m : null; };
+    // pied de liste : « Émis : 9 » et « Annulé / Retiré : 1 »
+    const tout = [...obs].sort((a, b) => yc(a) - yc(b) || a.x - b.x).map((o) => o.t).join(" ");
+    const te = normIA(tout).match(/\bemis\s*:\s*(\d{1,4})\b/), ta = normIA(tout).match(/annule\s*\/?\s*retire\s*:\s*(\d{1,4})\b/);
+    const pied = Math.max(...obs.filter((o) => /:\s*\d/.test(o.t) && /mis|annul|retir/i.test(o.t)).map((o) => yc(o)), Infinity);
+    for (const o of obs) {
+      if (yc(o) <= hautTable || /:/.test(o.t) || /statut|constats? [ée]mis|session/i.test(o.t)) continue;
+      const r = proche(o); if (!r) continue;
+      const n = normIA(o.t);
+      if (/annul|retir/.test(n)) r.s = "a"; else if (/\bemis\b/.test(n) && !r.s) r.s = "e";
+      const d = o.t.match(/(20\d\d)-(\d\d)-(\d\d)/); if (d && !r.d && dateValide(+d[1], +d[2], +d[3])) r.d = `${d[1]}-${d[2]}-${d[3]}`;
+      const c = o.t.match(/(?:^|\s)(\d{1,3}(?:[.,]\d{1,2})?)\s+(\d{1,3})\s?CO[A-Z]{0,4}\b/i);
+      if (c && !r.art) { r.art = c[1].replace(",", "."); r.cod = c[2]; }
+      else if (!r.cod) { const k = o.t.match(/^(\d{1,3})\s?CO[A-Z]{0,4}$/i); if (k) { r.cod = k[1]; r.codX = o.x; } }
+    }
+    // article lu à part de la codification (« 35 » puis « 52COVR ») : le nombre juste à gauche sur la même rangée
+    for (const r of rangs) if (r.cod && !r.art) {
+      const k = obs.filter((o) => /^\d{1,3}([.,]\d{1,2})?$/.test(o.t) && proche(o) === r && o.x < r.codX && r.codX - o.x < 0.08).sort((a, b) => b.x - a.x)[0];
+      if (k) r.art = k.t.replace(",", ".");
+    }
+    const garde = rangs.filter((r) => r.y < pied);
+    const freq = {}; for (const r of garde) if (r.d) freq[r.d] = (freq[r.d] || 0) + 1;
+    const jourCommun = Object.keys(freq).sort((a, b) => freq[b] - freq[a])[0] || aujourdhuiISO();
+    return { rangees: garde.map((r) => ({ no: r.no, s: r.s || "e", d: r.d || jourCommun, art: r.art || "", cod: r.cod || "" })), totaux: te || ta ? { e: te ? +te[1] : null, a: ta ? +ta[1] : null } : null };
+  }
+  function initStatsCsr() {
+    if (!sc.mois) sc.mois = aujourdhuiISO().slice(0, 7);
+    $("#sc-resultat").hidden = !sc.dernier;
+    rendreStatsCsr();
+  }
+  function statsParJour(d) {
+    const j = {};
+    for (const c of Object.values(d.constats)) { const x = (j[c.d] ||= { e: 0, a: 0, arts: {} }); x[c.s === "a" ? "a" : "e"]++; if (c.art && c.s !== "a") x.arts[c.art] = (x.arts[c.art] || 0) + 1; }
+    for (const [k, v] of Object.entries(d.ajust || {})) { const x = (j[k] ||= { e: 0, a: 0, arts: {} }); x.e = Math.max(0, x.e + (v.e || 0)); x.a = Math.max(0, x.a + (v.a || 0)); }
+    return j;
+  }
+  function rendreStatsCsr() {
+    const d = lireStats(), j = statsParJour(d), [an, mo] = sc.mois.split("-").map(Number);
+    $("#sc-mois").textContent = new Date(an, mo - 1, 1).toLocaleDateString("fr-CA", { month: "long", year: "numeric" });
+    const premier = new Date(an, mo - 1, 1), nb = new Date(an, mo, 0).getDate(), decal = premier.getDay();
+    const auj = aujourdhuiISO();
+    let h = ["D", "L", "M", "M", "J", "V", "S"].map((x) => `<span class="sc-jsem">${x}</span>`).join("");
+    for (let i = 0; i < decal; i++) h += `<span></span>`;
+    let totE = 0, totA = 0; const arts = {};
+    for (let k = 1; k <= nb; k++) {
+      const iso = `${an}-${String(mo).padStart(2, "0")}-${String(k).padStart(2, "0")}`, x = j[iso];
+      if (x) { totE += x.e; totA += x.a; for (const [a, n] of Object.entries(x.arts)) arts[a] = (arts[a] || 0) + n; }
+      h += `<button type="button" class="sc-jour${x && (x.e || x.a) ? " plein" : ""}${iso === auj ? " auj" : ""}${iso === sc.jour ? " choisi" : ""}" data-sc-jour="${iso}"><span class="sc-n">${k}</span>${x && x.e ? `<b>${x.e}</b>` : ""}${x && x.a ? `<small>${x.a}</small>` : ""}</button>`;
+    }
+    $("#sc-grille").innerHTML = h;
+    $("#sc-total-e").textContent = totE; $("#sc-total-a").textContent = totA;
+    $("#sc-taux").textContent = totE + totA ? `${Math.round((totA / (totE + totA)) * 100)} % annulés ou retirés` : "Aucun constat ce mois-ci";
+    const nomCat = Object.fromEntries(CATS_CONSTAT);
+    const top = Object.entries(arts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    $("#sc-articles").innerHTML = top.length ? top.map(([a, n]) => `<li><span>CSR art. ${esc(a)}<small>${esc(nomCat[categorieConstat(a)] || "")}</small></span><b>${n}</b></li>`).join("") : `<li class="aide">Les articles apparaîtront ici après la lecture d'une photo.</li>`;
+    // détail d'un jour
+    const x = sc.jour && j[sc.jour];
+    $("#sc-detail").hidden = !sc.jour;
+    if (sc.jour) {
+      $("#sc-detail-titre").textContent = new Date(sc.jour + "T12:00").toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" });
+      $("#sc-detail-e").textContent = x ? x.e : 0; $("#sc-detail-a").textContent = x ? x.a : 0;
+      const la = x ? Object.entries(x.arts).sort((a, b) => b[1] - a[1]) : [];
+      $("#sc-detail-arts").textContent = la.length ? la.map(([a, n]) => `art. ${a} × ${n}`).join(" · ") : "";
+    }
+  }
+  $("#sc-prec").addEventListener("click", () => { const [a, m] = sc.mois.split("-").map(Number), dd = new Date(a, m - 2, 1); sc.mois = `${dd.getFullYear()}-${String(dd.getMonth() + 1).padStart(2, "0")}`; sc.jour = null; rendreStatsCsr(); });
+  $("#sc-suiv").addEventListener("click", () => { const [a, m] = sc.mois.split("-").map(Number), dd = new Date(a, m, 1); sc.mois = `${dd.getFullYear()}-${String(dd.getMonth() + 1).padStart(2, "0")}`; sc.jour = null; rendreStatsCsr(); });
+  $("#sc-grille").addEventListener("click", (e) => { const b = e.target.closest("[data-sc-jour]"); if (!b) return; sc.jour = sc.jour === b.dataset.scJour ? null : b.dataset.scJour; rendreStatsCsr(); });
+  $("#sc-detail").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-sc-ajust]"); if (!b || !sc.jour) return;
+    const d = lireStats(), j = statsParJour(d)[sc.jour] || { e: 0, a: 0 }, [k, v] = b.dataset.scAjust.split(":");
+    if (+v < 0 && !j[k]) return;
+    const a = (d.ajust[sc.jour] ||= { e: 0, a: 0 }); a[k] = (a[k] || 0) + +v;
+    if (ecrireStats(d)) rendreStatsCsr();
+  });
+  $("#sc-effacer-jour").addEventListener("click", () => {
+    if (!sc.jour || !confirm("Effacer les statistiques de ce jour sur cet appareil ?")) return;
+    const d = lireStats();
+    for (const [k, c] of Object.entries(d.constats)) if (c.d === sc.jour) delete d.constats[k];
+    delete d.ajust[sc.jour];
+    if (ecrireStats(d)) { toast("Jour effacé."); rendreStatsCsr(); }
+  });
+  $("#sc-tout-effacer").addEventListener("click", () => {
+    if (!confirm("Effacer toutes vos statistiques CSR de cet appareil ? Cette action est définitive.")) return;
+    try { localStorage.removeItem(cleStats()); } catch { /* facultatif */ }
+    sc.dernier = null; $("#sc-resultat").hidden = true; toast("Statistiques effacées."); rendreStatsCsr();
+  });
+  $("#sc-photo").addEventListener("click", () => $("#sc-photo-fichier").click());
+  $("#sc-photo-galerie-btn").addEventListener("click", () => $("#sc-photo-galerie").click());
+  $("#sc-photo-galerie").addEventListener("change", (e) => {
+    if (!e.target.files || !e.target.files.length) return;
+    const cible = $("#sc-photo-fichier"), dt = new DataTransfer(); dt.items.add(e.target.files[0]); cible.files = dt.files; e.target.value = "";
+    cible.dispatchEvent(new Event("change"));
+  });
+  $("#sc-photo-fichier").addEventListener("change", async (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
+    const etatP = $("#sc-photo-etat"), res = $("#sc-resultat");
+    $("#sc-photo").disabled = true; etatP.textContent = pontNatifRegistre ? "Lecture de la photo…" : "Lecture de la photo… (la première fois, le module de lecture se télécharge : quelques secondes)";
+    let canvas = null, lignes = null;
+    try {
+      canvas = await preparerPhoto(f, 3200);
+      try { lignes = await lireTextePhoto(canvas); } catch { lignes = await lireTextePhoto(canvas, false); }
+      const r = analyserStatsCsr(lignes);
+      if (!r.rangees.length && !r.totaux) { etatP.textContent = "Aucun constat reconnu. Photographiez l'écran de vos constats émis bien en face, toute la liste visible, sans reflet."; return; }
+      const d = lireStats(); let nouveaux = 0, changes = 0;
+      for (const x of r.rangees) {
+        const k = await empreinte(x.no.slice(-10)), av = d.constats[k];
+        if (!av) nouveaux++; else if (av.s !== x.s || av.d !== x.d) changes++;
+        d.constats[k] = { d: x.d, s: x.s, art: x.art, cod: x.cod };
+      }
+      if (!ecrireStats(d)) return;
+      const e1 = r.rangees.filter((x) => x.s === "e").length, a1 = r.rangees.length - e1;
+      const jours = [...new Set(r.rangees.map((x) => x.d))].sort();
+      sc.dernier = true; sc.jour = jours[jours.length - 1] || sc.jour; if (sc.jour) sc.mois = sc.jour.slice(0, 7);
+      const ecart = r.totaux && ((r.totaux.e != null && r.totaux.e !== e1) || (r.totaux.a != null && r.totaux.a !== a1));
+      res.className = "sc-resultat" + (ecart ? " sc-ecart" : "");
+      res.innerHTML = `<b>${r.rangees.length} constat${r.rangees.length > 1 ? "s" : ""} lu${r.rangees.length > 1 ? "s" : ""} : ${e1} émis, ${a1} annulé${a1 > 1 ? "s" : ""} ou retiré${a1 > 1 ? "s" : ""}</b>`
+        + `<br>${nouveaux} nouveau${nouveaux > 1 ? "x" : ""}${changes ? `, ${changes} mis à jour` : ""}, ${r.rangees.length - nouveaux - changes} déjà compté${r.rangees.length - nouveaux - changes > 1 ? "s" : ""}${jours.length ? ` · ${jours.map((x) => new Date(x + "T12:00").toLocaleDateString("fr-CA", { day: "numeric", month: "long" })).join(", ")}` : ""}.`
+        + (ecart ? `<br>L'écran indique ${r.totaux.e ?? "?"} émis et ${r.totaux.a ?? "?"} annulé(s) ou retiré(s) : des lignes ont été mal lues. Reprenez la photo, ou corrigez le jour avec + et −.` : "");
+      res.hidden = false;
+      etatP.textContent = "La photo a été lue sur l'appareil, puis oubliée : aucun nom, plaque ni numéro n'est gardé.";
+      rendreStatsCsr();
+    } catch (err) {
+      etatP.textContent = "Lecture impossible : " + String((err && err.message) || err).replace(/^Error:\s*/, "") + ".";
+    } finally { if (canvas) { canvas.width = 0; canvas.height = 0; } lignes = null; $("#sc-photo").disabled = false; }
   });
   let articlesCsr = null;
   async function remplirArticlesCsr() {

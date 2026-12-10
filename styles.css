@@ -3536,3 +3536,36 @@ html[data-theme="dark"] .demande.parrainage .parr-mois b, html[data-style="nuit"
 .rw-fiche #rw-bio:not([hidden]) ~ * , .rw-fiche #rw-bio:not([hidden]) { }
 .rw-fiche .rw-oubli { justify-self: center; }
 .ct-sep { display: inline-block; margin: 0 .4em; opacity: .7; }
+
+/* Statistiques CSR */
+.sc-lire .photo-choix { margin: 10px 0 6px; }
+.sc-resultat { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, #1e8a4c 12%, var(--surface)); border: 1px solid color-mix(in srgb, #1e8a4c 40%, transparent); font-size: .9rem; }
+.sc-resultat.sc-ecart { background: color-mix(in srgb, #e0a100 14%, var(--surface)); border-color: color-mix(in srgb, #e0a100 45%, transparent); }
+.sc-cal-tete { display: flex; align-items: center; justify-content: space-between; }
+.sc-cal-tete h3 { margin: 0; text-transform: capitalize; font-size: 1.05rem; }
+.sc-totaux { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 4px; }
+.sc-totaux > div { padding: 10px; border-radius: 12px; background: var(--surface-2); text-align: center; }
+.sc-totaux b { display: block; font-size: 1.6rem; line-height: 1.1; }
+.sc-totaux small { color: var(--fg-doux); }
+.sc-totaux .sc-a b, .sc-rouge, .sc-jour small { color: #c0392b; }
+html[data-theme="dark"] .sc-totaux .sc-a b, html[data-theme="dark"] .sc-rouge, html[data-theme="dark"] .sc-jour small, html[data-style="nuit"] .sc-jour small { color: #ff8a7a; }
+.sc-taux { text-align: center; margin: 2px 0 10px; }
+.sc-grille { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.sc-jsem { text-align: center; font-size: .72rem; color: var(--fg-doux); font-weight: 700; }
+.sc-jour { position: relative; min-height: 50px; border: 1px solid var(--ligne); border-radius: 10px; background: var(--surface); color: var(--fg); font: inherit; padding: 3px 2px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0; cursor: pointer; }
+.sc-jour .sc-n { font-size: .7rem; color: var(--fg-doux); align-self: flex-start; padding-left: 4px; }
+.sc-jour b { font-size: 1.05rem; line-height: 1; }
+.sc-jour small { font-size: .72rem; font-weight: 700; line-height: 1.1; }
+.sc-jour.plein { background: color-mix(in srgb, var(--marque) 10%, var(--surface)); }
+.sc-jour.auj { border-color: var(--marque); border-width: 2px; }
+.sc-jour.choisi { outline: 2px solid var(--marque); outline-offset: 1px; }
+.sc-legende { margin-top: 8px; font-size: .8rem; }
+.sc-detail { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--ligne); display: grid; gap: 8px; }
+.sc-detail h4 { margin: 0; text-transform: capitalize; }
+.sc-ajust { display: grid; grid-template-columns: 1fr auto 3ch auto; align-items: center; gap: 8px; }
+.sc-ajust b { text-align: center; font-size: 1.15rem; }
+.sc-articles { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sc-articles li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--ligne); }
+.sc-articles li small { display: block; color: var(--fg-doux); font-size: .78rem; }
+.sc-detail h4 { text-transform: none; }
+.sc-detail h4::first-letter { text-transform: uppercase; }
