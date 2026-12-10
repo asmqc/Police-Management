@@ -9455,6 +9455,7 @@ Format :
     f.innerHTML = `<button class="btn-icone fermer" aria-label="Fermer">✕</button>${tete}
       ${corps ? `<div class="fs-corps"><i style="background:${corps.c}"></i><span>${esc(corps.nom)}${corps.poste ? ` · ${esc(corps.poste)}` : ""}</span></div>` : `<div class="fs-corps"><span>Hors des territoires connus</span></div>`}
       ${muni ? `<div class="fs-muni"><span>${esc(muni.nom)}</span>${muni.code ? `<button type="button" class="fs-code" data-copier-code="${esc(muni.code)}">${esc(muni.code)} · copier</button>` : ""}</div>` : ""}
+      <div class="fs-muni fs-coord"><span>BERA</span><button type="button" class="fs-code" data-copier-code="${esc(bera)}">${esc(bera)} · copier</button></div>
       <div class="fs-actions"><button type="button" class="fs-btn fort" data-fs-aller>Y aller</button><button type="button" class="fs-btn" data-fs-copier>Copier</button><button type="button" class="fs-btn" data-fs-partager>Partager</button></div>
       <div class="fs-aller" hidden><a href="https://maps.apple.com/?daddr=${ll}&dirflg=d" target="_blank" rel="noopener">Plans</a><a href="https://www.google.com/maps/dir/?api=1&destination=${ll}" target="_blank" rel="noopener">Google Maps</a><a href="https://waze.com/ul?ll=${ll}&navigate=yes" target="_blank" rel="noopener">Waze</a></div>
       <details class="fs-details"><summary>Plus de détails</summary>${lignes.map(([a2, b]) => `<div class="ligne-info"><span>${a2}</span><span>${b}</span></div>`).join("")}</details>`;

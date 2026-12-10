@@ -3857,3 +3857,4 @@ body.nav2 #hr-onglets-vue { display: none !important; }
 .borne.fs-borne small { font-size: .9rem; font-weight: 800; }
 .borne.fs-borne b { font-size: 2.4rem; line-height: 1; font-weight: 900; }
 .fs-nom { margin: -4px 0 6px; color: var(--fg-doux); font-size: .88rem; }
+.fs-coord { margin-top: 6px; } .fs-coord .fs-code { font-variant-numeric: tabular-nums; }
