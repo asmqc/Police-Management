@@ -8216,10 +8216,19 @@ Format :
     const estStatut = (o) => /annul|retir|retrait|\bemis\b|\bdemande\b/.test(normIA(o.t));
     const morceauxS = obs.filter((o) => !horsListe(o) && estStatut(o)).sort((a, b) => yc(a) - yc(b));
     const groupesS = [];
-    for (const o of morceauxS) { const g = groupesS[groupesS.length - 1]; if (g && yc(o) - g.y < pas * 0.4) g.t += " " + o.t; else groupesS.push({ y: yc(o), t: o.t }); }
+    // « Demande » puis « d'annulation » (ou « de retrait ») sur deux lignes de la même case : une seule annulation
+    for (const o of morceauxS) {
+      const g = groupesS[groupesS.length - 1], suite = /^d['’e]/i.test(o.t.trim()) && g && /demande\s*$/i.test(g.t);
+      if (g && (yc(o) - g.y < pas * 0.4 || (suite && yc(o) - g.y < pas))) g.t += " " + o.t; else groupesS.push({ y: yc(o), t: o.t });
+    }
     const statutDe = (t) => (/annul|retir|retrait|\bdemande\b/.test(normIA(t)) ? "a" : "e");
     if (groupesS.length === rangs.length) groupesS.forEach((g, i) => (rangs[i].s = statutDe(g.t))); // un statut par rangée : dans l'ordre
-    else for (const g of groupesS) { const r = proche({ cx: 0, cy: g.y + pente * 0 }); if (r) r.s = statutDe(g.t) === "a" || r.s !== "a" ? statutDe(g.t) : r.s; }
+    else for (const g of groupesS) {
+      const r = proche({ cx: 0, cy: g.y });
+      if (r) r.s = statutDe(g.t) === "a" || r.s !== "a" ? statutDe(g.t) : r.s;
+      else if (g.y > hautTable) rangs.push({ no: "", y: g.y, x: 0, s: statutDe(g.t) }); // numéro illisible : la ligne compte quand même
+    }
+    rangs.sort((a, b) => a.y - b.y);
     for (const o of obs) {
       if (horsListe(o)) continue;
       const r = proche(o); if (!r) continue;
@@ -8337,12 +8346,13 @@ Format :
     res.className = "sc-resultat sc-attente" + (ecart ? " sc-ecart" : "");
     res.innerHTML = `<b>${r.rangees.length} constat${r.rangees.length > 1 ? "s" : ""} lu${r.rangees.length > 1 ? "s" : ""} : ${e1} émis, ${a1} annulé${a1 > 1 ? "s" : ""} ou retiré${a1 > 1 ? "s" : ""}</b>`
       + (r.totaux ? `<br><small>Le bas de l'écran indique ${r.totaux.e ?? "?"} émis et ${r.totaux.a ?? "?"} annulé(s) ou retiré(s)${ecart ? " : corrigez les lignes ci-dessous." : " : ça concorde."}</small>` : "")
-      + `<ul class="sc-lus">${r.rangees.map((x, i) => `<li><span class="sc-no">•••${esc(x.no.slice(-4))}</span>
+      + `<ul class="sc-lus">${r.rangees.map((x, i) => `<li><span class="sc-no">${x.no ? "•••" + esc(x.no.slice(-4)) : "n° ?"}</span>
           <button type="button" class="sc-statut ${x.s === "a" ? "a" : "e"}" data-sc-bascule="${i}" aria-label="Changer le statut">${x.s === "a" ? "Annulé" : "Émis"}</button>
           <input class="sc-art" data-sc-art="${i}" value="${esc(x.art)}" placeholder="art." inputmode="decimal" maxlength="7" aria-label="Article">
           <small>${esc(new Date(x.d + "T12:00").toLocaleDateString("fr-CA", { day: "numeric", month: "short" }))}</small>
           <button type="button" class="sc-retirer" data-sc-retirer="${i}" aria-label="Retirer cette ligne">✕</button></li>`).join("")}</ul>
-        <p class="aide">Touchez un statut pour le changer. ✕ retire une ligne mal lue.</p>
+        <button type="button" class="lien" id="sc-ajouter-ligne">+ Ajouter un constat manquant</button>
+        <p class="aide">Touchez un statut pour le changer. ✕ retire une ligne mal lue. « n° ? » : numéro illisible, la ligne compte quand même.</p>
         <div class="sc-attente-actions"><button type="button" class="btn-principal" id="sc-enregistrer">Enregistrer</button><button type="button" class="btn-secondaire" id="sc-abandon">Annuler</button></div>`;
     res.hidden = false;
   }
@@ -8351,10 +8361,15 @@ Format :
     const bs = e.target.closest("[data-sc-bascule]"); if (bs && r) { const x = r.rangees[+bs.dataset.scBascule]; x.s = x.s === "a" ? "e" : "a"; rendreAttenteStats(); return; }
     const rt = e.target.closest("[data-sc-retirer]"); if (rt && r) { r.rangees.splice(+rt.dataset.scRetirer, 1); rendreAttenteStats(); return; }
     if (e.target.closest("#sc-abandon")) { sc.attente = null; $("#sc-resultat").hidden = true; return; }
+    if (e.target.closest("#sc-ajouter-ligne") && r) {
+      const e1 = r.rangees.filter((x) => x.s === "e").length, a1 = r.rangees.length - e1;
+      const s2 = r.totaux && r.totaux.a != null && a1 < r.totaux.a ? "a" : "e"; // il manque une annulation selon le bas de l'écran
+      r.rangees.push({ no: "", s: s2, d: (r.rangees[0] && r.rangees[0].d) || aujourdhuiISO(), art: "", cod: "" }); rendreAttenteStats(); return;
+    }
     if (e.target.closest("#sc-enregistrer") && r) {
       const d = lireStats(); let nouveaux = 0, changes = 0;
       for (const x of r.rangees) {
-        const k = await empreinte(x.no.slice(-10)), av = d.constats[k];
+        const k = await empreinte(x.no ? x.no.slice(-10) : `sans-numero|${x.d}|${x.art}|${x.cod}|${Math.random()}`), av = d.constats[k];
         if (!av) nouveaux++; else if (av.s !== x.s || av.d !== x.d || av.art !== x.art) changes++;
         d.constats[k] = { d: x.d, s: x.s, art: x.art, cod: x.cod };
       }
