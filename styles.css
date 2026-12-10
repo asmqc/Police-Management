@@ -3636,3 +3636,12 @@ html[data-theme="dark"] .hp-hcase, html[data-style="nuit"] .hp-hcase { color: #f
 .hp-cats .hp-num { width: 18px; height: 18px; font-size: .66rem; }
 .hp-agent.hp-cat { background: color-mix(in srgb, var(--cat) 70%, transparent); border-radius: 6px; padding: 1px 4px; box-shadow: inset -6px 0 0 var(--cat); }
 .hp-ts .hp-num { width: 10px; height: 10px; margin-right: 4px; vertical-align: middle; }
+.hp-req { font-size: .7rem; font-weight: 700; border-radius: 999px; padding: 1px 7px; margin-bottom: 3px; white-space: nowrap; }
+.hp-req.ok { background: #def5e6; color: #186e3c; }
+.hp-req.manque { background: #fde2e2; color: #b41e1e; }
+.hp-req span { font-weight: 800; }
+.hp-X .hp-agent { background: #ce422c; color: #fff; border-radius: 6px; padding: 2px 6px; margin-bottom: 3px; }
+.hp-X .hp-agent b::before { content: "TS"; display: inline-block; background: #fff; color: #ce422c; font-size: .62rem; font-weight: 800; border-radius: 4px; padding: 0 4px; margin-right: 5px; vertical-align: middle; }
+.hp-X .hp-agent small, .hp-X .hp-agent em { color: #ffe6df; }
+.hp-tsoff .hp-ts { background: #ffe4de; border: 2px dashed #c43424; color: #b02a1c; font-weight: 800; border-radius: 8px; padding: 3px 7px; }
+.hp-tsoff .hp-ts::before { content: "TS"; background: #c43424; color: #fff; font-size: .62rem; border-radius: 4px; padding: 0 4px; margin-right: 5px; }

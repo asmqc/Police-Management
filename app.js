@@ -10325,7 +10325,18 @@ Format :
     });
     const ts = Object.fromEntries(jours.map((j) => [j, (hb.ts || []).filter((t) => t.jour === j).map((t) => ({ debut: t.debut, fin: t.fin, places: t.places, inscrits: t.inscrits.length, cat: t.cat }))]));
     const cats = (p.categories || []).filter((c) => c && c.coul);
-    return { jours, releves, ts, aTs: (hb.ts || []).length > 0, cats };
+    // minimums : combien de policiers couvrent toute la plage (même jour; la nuit, avant midi = après minuit)
+    const mn = (h, nuit) => { const [a, b] = String(h || "0:0").split(":").map(Number); const v = a * 60 + (b || 0); return nuit && v < 720 ? v + 1440 : v; };
+    const plage = (d, f, nuit) => { const a = mn(d, nuit); let b = mn(f, nuit); if (b <= a) b += 1440; return [a, b]; };
+    for (const r of releves) r.req = Object.fromEntries(jours.map((j) => [j, []]));
+    for (const e of p.effectifs || []) {
+      const r = releves.find((x) => x.code === e.code); if (!r || !r.req[e.jour]) continue;
+      const nuit = e.code === "N", [a, b] = plage(e.debut, e.fin, nuit);
+      const n = (p.quarts || []).filter((q) => q.matricule && q.jour === e.jour && q.debut && q.fin && (() => { const [x, y] = plage(q.debut, q.fin, nuit); return x <= a && y >= b; })()).length;
+      r.req[e.jour].push({ debut: e.debut, fin: e.fin, requis: e.n, n });
+    }
+    for (const r of releves) for (const j of jours) r.req[j].sort((u, v) => mn(u.debut, r.code === "N") - mn(v.debut, r.code === "N"));
+    return { jours, releves, ts, aTs: (hb.ts || []).length > 0, cats, aReq: (p.effectifs || []).length > 0 };
   }
   const hMin = (h) => String(h || "").replace(/^0(\d)/, "$1").replace(":00", " h").replace(":", " h ");
   const heuresTxtCourt = (h) => { const [a, b] = h.split("–"); return a && b ? `${hMin(a)} – ${hMin(b)}` : ""; };
@@ -10339,7 +10350,7 @@ Format :
         <button type="button" class="btn-secondaire hp-pdf" id="hp-pdf"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 13h6M9 17h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> PDF 8½ × 14</button></div>
       ${g.cats.length ? `<ol class="hp-cats">${g.cats.map((c, i) => `<li style="--cat:${hexDe(c.coul)}" class="${0.299 * c.coul[0] + 0.587 * c.coul[1] + 0.114 * c.coul[2] > 150 ? "" : "hp-fonce"}">${esc(c.nom)}</li>`).join("")}</ol>` : ""}
       <div class="hp-defile"><table class="hp-table"><thead><tr><th></th>${g.jours.map((j) => `<th class="${[0, 6].includes(new Date(j + "T12:00").getDay()) ? "hp-fds" : ""}">${jourT(j)}</th>`).join("")}</tr></thead><tbody>
-      ${g.releves.map((r) => `<tr class="hp-r hp-${esc(r.code)}"><th><b>${esc(r.nom)}</b><small>${esc(heuresTxtCourt(r.heures))}</small></th>${g.jours.map((j) => { const hc = heuresCase(r, r.cases[j]); return `<td>${hc ? `<div class="hp-hcase">${esc(heuresTxtCourt(hc))}</div>` : ""}${r.cases[j].map((c) => `<div class="hp-agent${catOk(g, c.cat) ? " hp-cat" : ""}"${catOk(g, c.cat) ? ` style="--cat:${hexDe(g.cats[c.cat].coul)}"` : ""}><b>${esc(c.mat)}</b>${c.nom ? `<small>${esc(c.nom)}</small>` : ""}${!hc && `${c.debut}–${c.fin}` !== r.heures && c.debut ? `<em>${esc(heuresTxtCourt(`${c.debut}–${c.fin}`))}</em>` : ""}</div>`).join("")}</td>`; }).join("")}</tr>`).join("")}
+      ${g.releves.map((r) => `<tr class="hp-r hp-${esc(r.code)}"><th><b>${esc(r.nom)}</b><small>${esc(heuresTxtCourt(r.heures))}</small></th>${g.jours.map((j) => { const hc = heuresCase(r, r.cases[j]); return `<td>${(r.req || {})[j] ? r.req[j].map((e) => `<div class="hp-req ${e.n >= e.requis ? "ok" : "manque"}">${esc(heuresTxtCourt(`${e.debut}–${e.fin}`))} <b>${e.n}/${e.requis}</b>${e.n < e.requis ? ` <span>manque ${e.requis - e.n}</span>` : " ✓"}</div>`).join("") : ""}${hc ? `<div class="hp-hcase">${esc(heuresTxtCourt(hc))}</div>` : ""}${r.cases[j].map((c) => `<div class="hp-agent${catOk(g, c.cat) ? " hp-cat" : ""}"${catOk(g, c.cat) ? ` style="--cat:${hexDe(g.cats[c.cat].coul)}"` : ""}><b>${esc(c.mat)}</b>${c.nom ? `<small>${esc(c.nom)}</small>` : ""}${!hc && `${c.debut}–${c.fin}` !== r.heures && c.debut ? `<em>${esc(heuresTxtCourt(`${c.debut}–${c.fin}`))}</em>` : ""}</div>`).join("")}</td>`; }).join("")}</tr>`).join("")}
       ${g.aTs ? `<tr class="hp-r hp-tsoff"><th><b>TS offerts</b><small>inscriptions</small></th>${g.jours.map((j) => `<td>${g.ts[j].map((t) => `<div class="hp-ts"${catOk(g, t.cat) ? ` style="--cat:${hexDe(g.cats[t.cat].coul)}"` : ""}>${catOk(g, t.cat) ? `<i class="hp-num"></i>` : ""}${esc(heuresTxtCourt(`${t.debut}–${t.fin}`))}${t.places > 1 ? ` × ${t.places}` : ""}</div>`).join("")}</td>`).join("")}</tr>` : ""}
       </tbody></table></div>
       <p class="aide hp-note">Faites défiler de côté pour voir toute la semaine. Matricules lus sur la photo : vérifiez avant d'afficher.</p>
@@ -10533,7 +10544,7 @@ Format :
     const unites = (l) => Math.max(1, ...g.jours.map((j) => {
       if (l.ts) return g.ts[j].length;
       const hc = heuresCase(l.r, l.r.cases[j]);
-      return (hc ? 0.85 : 0) + l.r.cases[j].reduce((a, c) => a + (!hc && `${c.debut}–${c.fin}` !== l.r.heures && c.debut ? 1.55 : 1), 0);
+      return (l.r.req && l.r.req[j] ? l.r.req[j].length * 0.72 : 0) + (hc ? 0.85 : 0) + l.r.cases[j].reduce((a, c) => a + (!hc && `${c.debut}–${c.fin}` !== l.r.heures && c.debut ? 1.55 : 1), 0);
     }));
     // légende des catégories de la feuille (sous celle des relèves), sur une ou plusieurs lignes
     const placesCats = []; let decCats = 0;
@@ -10585,7 +10596,13 @@ Format :
         police("b", 8.5, ENCRE); doc.text(nom, lx + 12, ly); police("r", 8.5, GRIS); doc.text(h, lx + 16 + w1, ly);
         lx += 32 + w1 + w2;
       }
-      police("r", 8, ORANGE); doc.text("En orange : heures différentes de la relève", W - M, ly, { align: "right" });
+      police("r", 8, ORANGE); const noteO = "En orange : heures différentes de la relève"; doc.text(noteO, W - M, ly, { align: "right" });
+      if (g.aReq) {
+        const x0 = W - M - doc.getTextWidth(noteO) - 14; police("b", 8);
+        const t2 = "Minimum atteint", t3 = "Il manque du monde", w3 = doc.getTextWidth(t3), w2 = doc.getTextWidth(t2);
+        doc.setFillColor(210, 40, 40); doc.circle(x0 - w3 - 6, ly - 3, 2.6, "F"); doc.setTextColor(180, 30, 30); doc.text(t3, x0, ly, { align: "right" });
+        doc.setFillColor(34, 150, 84); doc.circle(x0 - w3 - 20 - w2 - 6, ly - 3, 2.6, "F"); doc.setTextColor(24, 110, 60); doc.text(t2, x0 - w3 - 14, ly, { align: "right" });
+      }
       if (placesCats.length) {
         police("b", 7, GRIS); doc.setCharSpace(1.2); doc.text("CATÉGORIES", M, ly + 18); doc.setCharSpace(0);
         for (const pc of placesCats) {
@@ -10651,9 +10668,11 @@ Format :
         const x = M + lab + i * colW + 6; let yy = y + PAD * s;
         if (l.ts) {
           for (const o of g.ts[j]) {
-            doc.setDrawColor(...t.fort); doc.setFillColor(...t.pale); doc.setLineWidth(0.9); doc.setLineDashPattern([2.5, 1.8], 0);
+            doc.setDrawColor(...t.fort); doc.setFillColor(255, 228, 222); doc.setLineWidth(1.5); doc.setLineDashPattern([3.5, 2], 0);
             doc.roundedRect(x, yy, pw, ph + 3, 4, 4, "FD"); doc.setLineDashPattern([], 0);
-            police("b", 8.4 * s, t.fort); doc.text(heuresTxtCourt(`${o.debut}–${o.fin}`), x + 6, yy + ph * 0.66 + 1.5);
+            police("x", 7.4 * s); const tw = doc.getTextWidth("TS") + 7; doc.setFillColor(...t.fort); doc.roundedRect(x + 4, yy + (ph + 3) / 2 - 5 * s, tw, 10 * s, 2.5, 2.5, "F");
+            doc.setTextColor(255, 255, 255); doc.text("TS", x + 4 + tw / 2, yy + (ph + 3) / 2 + 2.6 * s, { align: "center" });
+            police("x", 8.4 * s, t.fort); doc.text(heuresTxtCourt(`${o.debut}–${o.fin}`), x + 9 + tw, yy + ph * 0.66 + 1.5);
             const oc = catOk(g, o.cat) ? g.cats[o.cat].coul : null; if (oc) pastille(x + pw - 8 * s, yy + (ph + 3) / 2, 3.6 * s, oc);
             police("x", 8 * s, t.fort); doc.text(`${o.places} pl.`, x + pw - (oc ? 15 * s : 6), yy + ph * 0.66 + 1.5, { align: "right" });
             yy += ph + 3 + ec;
@@ -10661,6 +10680,15 @@ Format :
           return;
         }
         const r = l.r, hc = heuresCase(r, r.cases[j]);
+        // minimums de la feuille : vert si atteint, rouge s'il manque du monde
+        for (const e of (r.req && r.req[j]) || []) {
+          const ok = e.n >= e.requis, hp2 = 11 * s;
+          doc.setFillColor(...(ok ? [222, 245, 230] : [253, 226, 226])); doc.roundedRect(x, yy, pw, hp2, hp2 / 2, hp2 / 2, "F");
+          doc.setFillColor(...(ok ? [34, 150, 84] : [210, 40, 40])); doc.circle(x + 5.5, yy + hp2 / 2, 2.4 * s, "F");
+          police("b", 7.2 * s, ok ? [24, 110, 60] : [180, 30, 30]); doc.text(heuresTxtCourt(`${e.debut}–${e.fin}`), x + 11, yy + hp2 * 0.72);
+          police("x", 7.6 * s); doc.text(ok ? `${e.n}/${e.requis}` : `${e.n}/${e.requis} · −${e.requis - e.n}`, x + pw - 5, yy + hp2 * 0.72, { align: "right" });
+          yy += hp2 + ec * 0.6;
+        }
         if (hc) {
           police("b", 7.6 * s); const tx = heuresTxtCourt(hc), tw = doc.getTextWidth(tx) + 12;
           doc.setFillColor(255, 238, 220); doc.roundedRect(x, yy, Math.min(pw, tw), 11.5 * s, 5.5 * s, 5.5 * s, "F");
@@ -10669,13 +10697,16 @@ Format :
         for (const c of r.cases[j]) {
           const diff = !hc && `${c.debut}–${c.fin}` !== r.heures && c.debut, hp = diff ? ph * 1.55 : ph;
           const cc = catOk(g, c.cat) ? g.cats[c.cat].coul : null;
-          doc.setFillColor(...(cc ? pale(cc, 0.3) : t.pale)); doc.roundedRect(x, yy, pw, hp, 4, 4, "F");
+          const tsA = r.code === "X"; // TS attribués : en plein, bien visibles
+          doc.setFillColor(...(tsA ? t.fort : cc ? pale(cc, 0.3) : t.pale)); doc.roundedRect(x, yy, pw, hp, 4, 4, "F");
           if (cc) { doc.setFillColor(...cc); doc.roundedRect(x + pw - 6, yy, 6, hp, 3, 3, "F"); doc.rect(x + pw - 6, yy, 3, hp, "F"); }
           doc.setFillColor(...t.fort); doc.roundedRect(x, yy, 3, hp, 1.5, 1.5, "F");
           const fin = cc ? pw - 11 : pw - 6;
-          police("m", 10 * s, ENCRE); doc.text(c.mat, x + 8, yy + ph * 0.68);
-          if (c.nom) { const mw = doc.getTextWidth(c.mat); police("r", 8.2 * s, GRIS); doc.text(couper(c.nom, fin - mw - 14), x + fin, yy + ph * 0.68, { align: "right" }); }
-          if (diff) { police("b", 7.4 * s, ORANGE); doc.text(heuresTxtCourt(`${c.debut}–${c.fin}`), x + 8, yy + ph * 1.36); }
+          let xm = x + 8;
+          if (tsA) { police("x", 7.4 * s); const tw = doc.getTextWidth("TS") + 7; doc.setFillColor(255, 255, 255); doc.roundedRect(x + 5, yy + ph * 0.5 - 5 * s, tw, 10 * s, 2.5, 2.5, "F"); doc.setTextColor(...t.fort); doc.text("TS", x + 5 + tw / 2, yy + ph * 0.5 + 2.6 * s, { align: "center" }); xm = x + 10 + tw; }
+          police("m", 10 * s, tsA ? [255, 255, 255] : ENCRE); doc.text(c.mat, xm, yy + ph * 0.68);
+          if (c.nom) { const mw = doc.getTextWidth(c.mat) + (xm - x - 8); police("r", 8.2 * s, tsA ? [255, 236, 232] : GRIS); doc.text(couper(c.nom, fin - mw - 14), x + fin, yy + ph * 0.68, { align: "right" }); }
+          if (diff) { police("b", 7.4 * s, tsA ? [255, 230, 200] : ORANGE); doc.text(heuresTxtCourt(`${c.debut}–${c.fin}`), x + 8, yy + ph * 1.36); }
           yy += hp + ec;
         }
       });
@@ -10807,7 +10838,7 @@ Format :
   // Publication : formulaire, lignes modifiables, lecture d'une photo
   const CODES_PUB = ["J", "S", "N", "X"];
   // Catégories de la feuille (légende colorée en haut de l'horaire) : lues sur la photo, modifiables avant de confirmer
-  let pubCats = [];
+  let pubCats = [], pubEffectifs = [];
   const optionsCat = (sel) => `<option value="">—</option>${pubCats.map((c, i) => `<option value="${i}" ${+sel === i && sel !== "" && sel !== undefined ? "selected" : ""}>${esc(c.nom.length > 30 ? c.nom.slice(0, 29) + "…" : c.nom)}</option>`).join("")}`;
   function rendreCatsPub() {
     const z = $("#pub-cats-liste"); if (!z) return;
@@ -10836,7 +10867,7 @@ Format :
   function ouvrirPublication() {
     pubBeta = false; $("#pub-titre-h").textContent = "Publier un horaire de travail"; $("#pub-ok").textContent = "Publier au poste";
     $("#pub-photo-conseils").hidden = true;
-    pubCats = []; delete $("#pub-cats").dataset.ouvert; rendreCatsPub();
+    pubCats = []; pubEffectifs = []; delete $("#pub-cats").dataset.ouvert; rendreCatsPub();
     const lun = isoPlus(lundiDe(aujourdhuiISO()), 7);
     $("#pub-debut").value = lun; $("#pub-fin").value = isoPlus(lun, 13); $("#pub-titre").value = "";
     $("#pub-table tbody").innerHTML = ""; $("#pub-table tbody").appendChild(ligneQuartPub({ jour: lun })); majComptePub();
@@ -10870,7 +10901,7 @@ Format :
   const chevauche = (a, b) => { if (a.jour !== b.jour) return false; const x = intervalle(a), y = intervalle(b); return !x || !y || (x[0] < y[1] && y[0] < x[1]); };
   const heuresTxt = (q) => (q.debut && q.fin ? `${q.debut.replace(":", " h ")} à ${q.fin.replace(":", " h ")}`.replace(/ h 00/g, " h") : "heures à préciser");
 
-  async function betaAssigner(quarts, debut, fin, categories = []) {
+  async function betaAssigner(quarts, debut, fin, categories = [], effectifs = []) {
     const membres = await membresBeta();
     const parMat = new Map(membres.filter((m) => m.matricule).map((m) => [normMat(m.matricule), m]));
     const agents = new Map(), inconnus = new Map();
@@ -10890,7 +10921,7 @@ Format :
       if (!agents.has(m.id)) agents.set(m.id, { id: m.id, nom: nomAgent(m), matricule: m.matricule, rotation: m.rotation, quarts: [] });
       agents.get(m.id).quarts.push({ jour: q.jour, code: q.code, debut: q.debut, fin: q.fin, ...(approx || q.doute ? { lu: q.matricule } : {}), ...(q.cat !== undefined ? { cat: q.cat } : {}) });
     }
-    hb.plan = { debut, fin, lu_le: new Date().toISOString(), agents: [...agents.values()].sort((a, b) => a.nom.localeCompare(b.nom)), inconnus: [...inconnus.entries()], quarts: quarts.filter((x) => !x.ts), categories };
+    hb.plan = { debut, fin, lu_le: new Date().toISOString(), agents: [...agents.values()].sort((a, b) => a.nom.localeCompare(b.nom)), inconnus: [...inconnus.entries()], quarts: quarts.filter((x) => !x.ts), categories, effectifs };
     hb.ts = quarts.filter((x) => x.ts).map((q, i) => ({ id: `ts${i}-${q.jour}`, jour: q.jour, debut: q.debut, fin: q.fin, code: q.code || "X", places: Math.max(1, +q.places || 1), inscrits: [], ...(q.cat !== undefined ? { cat: q.cat } : {}) }));
     hb.attribution = null; hb.onglet = "horaire"; sauverBeta();
     rendreBeta();
@@ -11090,7 +11121,7 @@ Format :
       quarts.push(q);
     }
     if (!quarts.length) return toast("Ajoutez au moins un quart.");
-    if (pubBeta) { $("#pub-voile").hidden = true; return betaAssigner(quarts, debut, fin, pubCats.map((c, i) => ({ nom: c.nom.trim() || `Catégorie ${i + 1}`, coul: c.coul }))); } // bêta : simulation seulement
+    if (pubBeta) { $("#pub-voile").hidden = true; return betaAssigner(quarts, debut, fin, pubCats.map((c, i) => ({ nom: c.nom.trim() || `Catégorie ${i + 1}`, coul: c.coul })), pubEffectifs.filter((e) => e.jour >= debut && e.jour <= fin)); } // bêta : simulation seulement
     $("#pub-ok").disabled = true;
     const { error } = await sb.rpc("horaire_poste_publier", { p_debut: debut, p_fin: fin, p_titre: $("#pub-titre").value, p_quarts: quarts.map(({ auto, doute, cat, ...q }) => q) });
     $("#pub-ok").disabled = false;
@@ -11470,6 +11501,16 @@ Format :
     const ecartH = (u, v) => { let e = 0; for (let i = 0; i < Math.max(u.length, v.length); i++) if (u[i] !== v[i]) e++; return e; };
     heures.forEach((hs, i) => { const suiv = heures[(i + 1) % heures.length]; if (heures.length < 2) return;
       for (const [c, v] of hs) { const s2 = suiv.get(c); if (s2 && s2.hd && v.hf !== s2.hd && ecartH(v.hf || "", s2.hd) <= (v.finLue ? 1 : 3)) v.hf = s2.hd; } });
+    // effectifs requis écrits sur la feuille (ex. « 07h à 10h = 4 ») : minimum de policiers par plage, chaque jour
+    const effectifs = [];
+    blocs.forEach((b, i) => {
+      for (const r of b.r) for (const m of r.m) {
+        const c = colDe(m), e = lireEntete(m), n = m.n.match(/=\s*(\d{1,2})\b/);
+        if (!c || !e || !n || +n[1] < 1 || +n[1] > 40) continue;
+        const { hd } = heures[i].get(c) || {}, hh = +String(hd || e[0]).slice(0, 2);
+        effectifs.push({ jour: c.iso, debut: e[0], fin: e[1], n: +n[1], code: hh >= 22 || hh < 5 ? "N" : hh >= 12 ? "S" : "J" });
+      }
+    });
     blocs.forEach((b, i) => {
       const dernier = i + 1 === blocs.length, haut = b.y1 + 2, bas = dernier ? fin : blocs[i + 1].y0 - 2;
       for (const c of cols.filter((c) => c.iso)) {
@@ -11495,6 +11536,7 @@ Format :
     });
     if (!quarts.length) return null;
     quarts.categories = categories; diag.categories = categories.length;
+    quarts.effectifs = effectifs.filter((e, i) => effectifs.findIndex((x) => x.jour === e.jour && x.debut === e.debut && x.fin === e.fin) === i);
     return quarts;
   }
   // Couleur de fond de chaque ligne lue : médiane des points clairs autour du texte, corrigée selon le blanc du papier
@@ -11705,7 +11747,7 @@ Format :
       // horaire de poste en tableau (jours en colonnes, relèves, matricules, TS) : lu ligne par ligne
       try {
         const t = await lireTableauPoste(canvas, debutIso, w, progres, erreur, diag);
-        if (t && t.length >= 3) return avecConseils({ quarts: t, mode: "tableau", lecteur: t.lecteur, categories: t.categories || [] });
+        if (t && t.length >= 3) return avecConseils({ quarts: t, mode: "tableau", lecteur: t.lecteur, categories: t.categories || [], effectifs: t.effectifs || [] });
       } catch (e) { if (/délai/.test(String(e && e.message))) throw e; }
       if (progres) progres("Lecture de l'horaire…");
       await w.setParameters({ tessedit_pageseg_mode: "11", tessedit_char_whitelist: "" });
@@ -11772,9 +11814,10 @@ Format :
       // La ligne vide de départ est remplacée
       $$("tr", tb).forEach((tr) => { if (!$(".pq-mat", tr).value && !$(".pq-debut", tr).value && !$(".pq-ts", tr).checked) tr.remove(); });
       pubCats = (lu.categories || []).map((c) => ({ nom: c.nom, coul: c.coul.slice() })); rendreCatsPub();
+      pubEffectifs = (lu.effectifs || []).slice();
       qs.forEach((q) => tb.appendChild(ligneQuartPub(q)));
       majComptePub();
-      etatP.textContent = `${qs.length} quart${qs.length > 1 ? "s" : ""} lu${qs.length > 1 ? "s" : ""} sur la photo (${lu.mode === "tableau" ? `horaire du poste en tableau, lu par ${lu.lecteur === "vision" ? "Vision d'Apple" : "le lecteur du navigateur"}` : lu.mode === "grille" ? "horaire en grille" : "horaire en liste"}, lignes surlignées). Vérifiez chaque ligne avant de publier${lu.mode === "grille" ? " et ajoutez les heures des quarts" : lu.mode === "tableau" ? ` : les matricules écrits à la main sont souvent mal lus${lu.quarts.some((q) => q.doute) ? `, et ${lu.quarts.filter((q) => q.doute).length} matricule(s) en orange sont incertains` : ""}` : ""}${pubCats.length ? `. ${pubCats.length} catégorie${pubCats.length > 1 ? "s" : ""} de la feuille trouvée${pubCats.length > 1 ? "s" : ""} (couleurs) : vérifiez leurs noms` : ""}. La photo a été effacée.`;
+      etatP.textContent = `${qs.length} quart${qs.length > 1 ? "s" : ""} lu${qs.length > 1 ? "s" : ""} sur la photo (${lu.mode === "tableau" ? `horaire du poste en tableau, lu par ${lu.lecteur === "vision" ? "Vision d'Apple" : "le lecteur du navigateur"}` : lu.mode === "grille" ? "horaire en grille" : "horaire en liste"}, lignes surlignées). Vérifiez chaque ligne avant de publier${lu.mode === "grille" ? " et ajoutez les heures des quarts" : lu.mode === "tableau" ? ` : les matricules écrits à la main sont souvent mal lus${lu.quarts.some((q) => q.doute) ? `, et ${lu.quarts.filter((q) => q.doute).length} matricule(s) en orange sont incertains` : ""}` : ""}${pubEffectifs.length ? `. ${pubEffectifs.length} effectif${pubEffectifs.length > 1 ? "s" : ""} requis lu${pubEffectifs.length > 1 ? "s" : ""} (minimums)` : ""}${pubCats.length ? `. ${pubCats.length} catégorie${pubCats.length > 1 ? "s" : ""} de la feuille trouvée${pubCats.length > 1 ? "s" : ""} (couleurs) : vérifiez leurs noms` : ""}. La photo a été effacée.`;
     } catch (err) {
       etatP.textContent = "Lecture impossible : " + String((err && err.message) || err).replace(/^Error:\s*/, "") + ". Entrez les quarts à la main.";
     } finally {
