@@ -1541,6 +1541,7 @@ Question : ${question}
     if (nom !== "compte" && nom !== etat.vue) etat.vueAvant = nom;
     etat.vue = nom;
     document.body.dataset.vue = nom;
+    document.body.classList.toggle("nav2", nav2());
     if (nom !== "carte") document.body.classList.remove("carte-plein");
     majOngletCourant();
     const verrou = VUES_VERROU.includes(nom) && !courrielVerifie();
@@ -1616,6 +1617,8 @@ Question : ${question}
           messages: nb("badge-messages"),
           attente: nb("badge-nav-admin"),
           prochain: phraseProchainQuart(),
+          // barre native : l'app suit la barre du site (nouvelle barre à l'essai pour l'administrateur)
+          onglets: nav2() ? [["accueil", "Accueil", "house", "house.fill"], ["horaire", "Horaire", "calendar", "calendar"], ["carte", "Carte", "map", "map.fill"], ["csr", "Lois", "book.closed", "book.closed.fill"], ["fonctions", "Plus", "ellipsis.circle", "ellipsis.circle.fill"]].map(([id, t, i, ip]) => ({ id, t, i, ip })) : null,
         });
       } catch { /* l'app n'écoute pas */ }
     });
@@ -1682,11 +1685,12 @@ Question : ${question}
   $$(".nav button").forEach((b) => b.addEventListener("click", () => {
     const v = b.dataset.vue;
     if (v === "horaire") { // l'onglet Horaire ramène toujours au calendrier de l'usager
-      if (hr.onglet === "poste" || hr.onglet === "ts" || hr.onglet === "beta" || (hr.onglet === "stats" && stats.contexte === "paie")) hr.onglet = "calendrier";
+      if (nav2() || hr.onglet === "poste" || hr.onglet === "ts" || hr.onglet === "beta" || (hr.onglet === "stats" && stats.contexte === "paie")) hr.onglet = "calendrier";
       stats.contexte = "horaire";
     }
     afficherVue(v);
     if (v === "horaire") rendreHoraire();
+    if (v === "csr" && nav2() && $("[data-csr-onglet='vitesse'][aria-selected='true']")) { ongletLois("articles"); majOngletCourant(); }
   }));
   $("#btn-admin-haut").addEventListener("click", () => afficherVue("admin"));
   /* Cinq onglets, un par besoin : Accueil · Horaire · Paie · Terrain · Poste.
@@ -1694,8 +1698,18 @@ Question : ${question}
   const contexteStats = () => { try { return stats.contexte; } catch { return "horaire"; } };
   // App iPhone d'avant le build 3020 (2026.11.10) : barre native Accueil · Lois · Carte · Horaire · Poste
   const appIOSAncienne = (() => { const m = navigator.userAgent.match(/PoliceManagementApp\/(\d{4})\.(\d{2})\.(\d{2})/); return !!m && +(m[1] + m[2] + m[3]) < 20261110; })();
+  // Nouvelle barre (administrateur seulement, à l'essai) : Accueil · Horaire · Carte · Lois · ⋯ (Fonctionnalités).
+  // Horaire = mon calendrier seulement; Paie, Heures, Poste, TS, partage, Vitesses, Météo… passent dans ⋯.
+  const nav2 = () => !!(etat.profil && etat.profil.role === "admin");
   function ongletCourant() {
     const v = etat.vue;
+    if (nav2()) {
+      if (v === "carte") return "carte";
+      if (v === "csr") return $("[data-csr-onglet='vitesse'][aria-selected='true']") ? "fonctions" : "csr";
+      if (v === "horaire") return hr.onglet === "calendrier" && contexteStats() !== "paie" ? "horaire" : "fonctions";
+      if (v === "accueil") return "accueil";
+      return "fonctions";
+    }
     if (appIOSAncienne && ["carte", "corps", "meteo"].includes(v)) return "carte";
     if ((v === "horaire" && hr.onglet === "stats" && contexteStats() === "paie") || v === "convention") return "paie";
     if (["forum", "feuille", "messages", "idees", "entreprises", "soutien", "reglages", "compte", "apropos", "comparatif", "constats", "statscsr"].includes(v)) return "fonctions"; // l'onglet Poste est remplacé par Fonctionnalités
@@ -2709,6 +2723,11 @@ Question : ${question}
     carte: { t: "Localiser une borne", s: "Route et kilomètre", i: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/>' },
     corps: { t: "Qui couvre ?", s: "SQ, municipal ou autochtone", i: '<path d="M12 3 4 6v6c0 4.5 3.4 7.8 8 9 4.6-1.2 8-4.5 8-9V6z"/>' },
     horaire: { t: "Mon horaire", s: "Quarts et partages", i: '<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/>' },
+    heures: { t: "Mes heures", s: "Heures travaillées, mois et année", i: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
+    partage: { t: "Partage et collègues", s: "Partager mon horaire, échanges de quarts", i: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 3-6 6.5-6s6.5 2.4 6.5 6M17 4.5a3.5 3.5 0 0 1 0 7M19 14c1.7.7 3 2.3 3 5"/>' },
+    posteh: { t: "Horaire du poste", s: "Les quarts de mes collègues", i: '<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M7 14h3M14 14h3M7 17h3"/>', poste: true },
+    tsposte: { t: "TS du poste", s: "Temps supplémentaire offert", i: '<path d="M12 3v3M12 13l3-3M5 13a7 7 0 1 0 14 0 7 7 0 0 0-14 0z"/>', poste: true },
+    betaposte: { t: "Poste (bêta)", s: "Lecture de l'horaire du poste, PDF", i: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', admin: true },
     ts: { t: "Temps supp.", s: "Réclamation de TS", i: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>' },
     depenses: { t: "Dépenses", s: "Compte de dépenses", i: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>', sq: true },
     convention: { t: "Contrat de travail", s: "Convention collective", i: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h5"/>', conv: true },
@@ -2724,13 +2743,22 @@ Question : ${question}
     apropos: { t: "À propos", s: "Version et mises à jour", i: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>' },
     soutien: { t: "Bien-être", s: "Aide gratuite et confidentielle", i: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>' },
   };
-  const raccOffert = (k) => { if (k === "feuille" && !FEUILLE_OFFERTE) return false; const r = RACC_ACCUEIL[k]; return !!r && (!r.sq || estSQ()) && (!r.conv || accesConvention()); };
+  const raccOffert = (k) => { if (k === "feuille" && !FEUILLE_OFFERTE) return false; const r = RACC_ACCUEIL[k]; return !!r && (!r.sq || estSQ()) && (!r.poste || estSQ() || estAdmin()) && (!r.admin || estAdmin()) && (!r.conv || accesConvention()); };
   // Onglet « Fonctionnalités » de l'accueil : tous les outils, regroupés
   const GROUPES_FONCTIONS = [
     ["Pour moi", ["entreprises", "soutien"]],
     ["Terrain", ["csr", "constats", "statscsr", "vitesse", "position", "carte", "corps", "meteo"]],
     ["Horaire et paie", ["horaire", "paie", "ts", "depenses", "convention", "comparatif"]],
     ["Mon poste", ["feuille", "forum", "idees"]],
+    ["Mon compte et réglages", ["reglages", "compte", "apropos"]],
+  ];
+  // Nouvelle barre (administrateur) : ce qui n'est plus dans la barre du bas est ici
+  const GROUPES_FONCTIONS_NAV2 = [
+    ["Horaire", ["heures", "partage", "posteh", "tsposte", "betaposte"]],
+    ["Paie", ["paie", "ts", "depenses", "convention", "comparatif"]],
+    ["Terrain", ["vitesse", "meteo", "corps", "position", "constats", "statscsr"]],
+    ["Mon poste", ["feuille", "forum", "idees"]],
+    ["Pour moi", ["entreprises", "soutien"]],
     ["Mon compte et réglages", ["reglages", "compte", "apropos"]],
   ];
   /* ---------------- Comparateur des conventions collectives (tous les membres) ---------------- */
@@ -2779,7 +2807,7 @@ Question : ${question}
   }));
 
   function rendreFonctions() {
-    $("#ac-fonctions").innerHTML = GROUPES_FONCTIONS.map(([titre, cles]) => {
+    $("#ac-fonctions").innerHTML = (nav2() ? GROUPES_FONCTIONS_NAV2 : GROUPES_FONCTIONS).map(([titre, cles]) => {
       const l = cles.filter(raccOffert);
       if (!l.length) return "";
       // Liste groupée : une ligne par outil (icône, nom, description)
@@ -3016,6 +3044,9 @@ Question : ${question}
   });
 
   function allerA(cible) {
+    const ongletHoraire = { heures: "stats", posteh: "poste", tsposte: "ts", betaposte: "beta" }[cible];
+    if (ongletHoraire) { stats.contexte = "horaire"; $("#vue-horaire").classList.remove("ctx-paie"); afficherVue("horaire"); const b = $(`[data-hr-vue='${ongletHoraire}']`); if (b) b.click(); majOngletCourant(); return; }
+    if (cible === "partage") { stats.contexte = "horaire"; $("#vue-horaire").classList.remove("ctx-paie"); hr.onglet = "partage"; afficherVue("horaire"); rendreHoraire(); majOngletCourant(); return; }
     if (cible === "vitesse") { afficherVue("csr"); ongletLois("vitesse"); majOngletCourant(); return; }
     if (cible === "constats") { afficherVue("constats"); return; }
     if (cible === "statscsr") { afficherVue("statscsr"); return; }
@@ -3174,7 +3205,20 @@ Question : ${question}
     if (error) throw error;
   }
 
-  function rendreHoraire() {
+  function rendreHoraire() { const r = rendreHoraireBase(); try { horaireNav2(); } catch (e) { console.warn(e); } return r; }
+  // Nouvelle barre : l'onglet Horaire montre seulement mon calendrier; le reste s'ouvre depuis ⋯
+  function horaireNav2() {
+    if (!nav2() || etat.vue !== "horaire" || $("#vue-horaire").classList.contains("ctx-paie")) return;
+    $("#hr-onglets-vue").hidden = true;
+    const o = hr.onglet;
+    if (o === "calendrier") { $("#hr-partage").hidden = true; $("#hr-echanges").hidden = true; if (!hr.qui) $("#hr-qui-bloc").hidden = true; }
+    if (o === "partage") {
+      $("#hr-principal").hidden = true; $("#hr-titre").textContent = "Partage et collègues";
+      $("#hr-partage").hidden = false; $("#hr-partage").open = true;
+      if (!$("#hr-echanges").dataset.vu) { $("#hr-echanges").hidden = false; }
+    }
+  }
+  function rendreHoraireBase() {
     $("#vue-horaire").classList.toggle("ctx-paie", hr.onglet === "stats" && stats.contexte === "paie");
     const src = affichee();
     const lecture = !!hr.vue;
