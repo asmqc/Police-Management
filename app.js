@@ -8338,7 +8338,7 @@ Format :
       canvas = await preparerPhoto(f, 3200);
       try { lignes = await lireTextePhoto(canvas); } catch { lignes = await lireTextePhoto(canvas, false); }
       const r = analyserStatsCsr(lignes);
-      if (!r.rangees.length && !r.totaux) { etatP.textContent = "Aucun constat reconnu. Photographiez l'écran de vos constats émis bien en face, toute la liste visible, sans reflet."; return; }
+      if (!r.rangees.length && !r.totaux) { etatP.textContent = "Aucun constat reconnu. Photographiez l'écran de vos constats émis bien en face, toute la liste visible, sans reflet."; sc.attente = r; rendreAttenteStats(); return; }
       // On montre d'abord ce qui a été lu : l'agent corrige un statut ou un article au besoin, puis enregistre
       sc.attente = r;
       rendreAttenteStats();
