@@ -2724,6 +2724,7 @@ Question : ${question}
     corps: { t: "Qui couvre ?", s: "SQ, municipal ou autochtone", i: '<path d="M12 3 4 6v6c0 4.5 3.4 7.8 8 9 4.6-1.2 8-4.5 8-9V6z"/>' },
     horaire: { t: "Mon horaire", s: "Quarts et partages", i: '<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/>' },
     heures: { t: "Mes heures", s: "Heures travaillées, mois et année", i: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
+    commun: { t: "Calendrier commun", s: "Voir l'horaire d'un autre policier qui a l'app", i: '<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/><circle cx="9" cy="15.5" r="1.6"/><circle cx="15" cy="15.5" r="1.6"/>' },
     partage: { t: "Échanges de quarts", s: "Offrir un quart ou prendre celui d'un collègue", i: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 3-6 6.5-6s6.5 2.4 6.5 6M17 4.5a3.5 3.5 0 0 1 0 7M19 14c1.7.7 3 2.3 3 5"/>' },
     posteh: { t: "Horaire du poste", s: "Les quarts de mes collègues", i: '<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M7 14h3M14 14h3M7 17h3"/>', poste: true },
     tsposte: { t: "TS du poste", s: "Temps supplémentaire offert", i: '<path d="M12 3v3M12 13l3-3M5 13a7 7 0 1 0 14 0 7 7 0 0 0-14 0z"/>', poste: true },
@@ -2754,7 +2755,7 @@ Question : ${question}
   ];
   // Nouvelle barre (administrateur) : ce qui n'est plus dans la barre du bas est ici
   const GROUPES_FONCTIONS_NAV2 = [
-    ["Horaire", ["heures", "posteh", "tsposte", "betaposte"]],
+    ["Horaire", ["commun", "heures", "posteh", "tsposte", "betaposte"]],
     ["Paie", ["paie", "ts", "depenses", "convention", "comparatif"]],
     ["Terrain", ["vitesse", "meteo", "corps", "position", "constats", "statscsr"]],
     ["Mon poste", ["feuille", "forum", "idees"]],
@@ -3073,6 +3074,7 @@ Question : ${question}
   function allerA(cible) {
     const ongletHoraire = { heures: "stats", posteh: "poste", tsposte: "ts", betaposte: "beta" }[cible];
     if (ongletHoraire) { stats.contexte = "horaire"; $("#vue-horaire").classList.remove("ctx-paie"); afficherVue("horaire"); const b = $(`[data-hr-vue='${ongletHoraire}']`); if (b) b.click(); majOngletCourant(); return; }
+    if (cible === "commun") { stats.contexte = "horaire"; $("#vue-horaire").classList.remove("ctx-paie"); hr.vue = null; hr.onglet = "commun"; afficherVue("horaire"); rendreHoraire(); majOngletCourant(); return; }
     if (cible === "partage") { stats.contexte = "horaire"; $("#vue-horaire").classList.remove("ctx-paie"); hr.onglet = "partage"; afficherVue("horaire"); rendreHoraire(); majOngletCourant(); return; }
     if (cible === "vitesse") { afficherVue("csr"); ongletLois("vitesse"); majOngletCourant(); return; }
     if (cible === "constats") { afficherVue("constats"); return; }
@@ -3102,9 +3104,72 @@ Question : ${question}
   /* Partage de l'horaire */
   // Partage de l'horaire avec des collègues : retiré le 10 décembre 2026 (personne ne l'utilisait)
   async function chargerPartages() {
-    hr.partages = []; hr.poste = []; hr.quiVisible = false;
-    $("#hr-qui-bloc").hidden = true;
+    hr.partages = []; hr.poste = [];
+    chargerCommuns();
   }
+  /* ---------------- Calendrier commun : deux policiers inscrits (même d'un autre corps) voient l'horaire de l'autre ---------------- */
+  let cc = [];
+  async function chargerCommuns() {
+    if (!etat.profil) return;
+    const { data, error } = await sb.rpc("cc_liste");
+    if (error) return;
+    cc = data || [];
+    rendreCommuns();
+  }
+  function rendreCommuns() {
+    const recus = cc.filter((x) => x.sens === "recu" && x.statut === "en_attente");
+    const lies = cc.filter((x) => x.statut === "accepte");
+    const envoyes = cc.filter((x) => x.sens === "envoye" && x.statut === "en_attente");
+    const qui = (x) => `<b>${esc(x.nom)}</b>${x.detail ? `<small>${esc(x.detail)}</small>` : ""}`;
+    const quiLigne = (x) => `<b>${esc(x.nom)}</b>${x.detail ? ` (${esc(x.detail)})` : ""}`;
+    $("#hr-cc-recus").innerHTML = recus.map((x) => `<div class="cc-carte"><span>${quiLigne(x)} vous invite à un calendrier commun.</span>
+      <span class="fc-ligne"><button type="button" class="btn-principal petit" data-cc-oui="${x.id}">Accepter</button><button type="button" class="btn-secondaire petit" data-cc-non="${x.id}">Refuser</button></span></div>`).join("");
+    $("#hr-cc-liste").innerHTML = (lies.length || envoyes.length) ? [
+      ...lies.map((x) => `<li><span class="avec-pastille">${pastille(x.autre, x.nom, "petit")}<span>${qui(x)}</span></span>
+        <span class="fc-ligne"><button type="button" class="btn-secondaire petit" data-cc-voir="${x.autre}">Voir</button><button type="button" class="lien" data-cc-retirer="${x.id}">Retirer</button></span></li>`),
+      ...envoyes.map((x) => `<li><span><b>${esc(x.nom)}</b><small>Invitation envoyée, en attente</small></span><button type="button" class="lien" data-cc-retirer="${x.id}">Annuler</button></li>`),
+    ].join("") : `<li class="vide-petit">Aucun calendrier commun pour le moment.</li>`;
+    $("#hr-commun-nb").textContent = recus.length || ""; $("#hr-commun-nb").hidden = !recus.length;
+    $("#hr-cc-bandeau").innerHTML = recus.map((x) => `<div><span>📅 ${quiLigne(x)} vous invite à un calendrier commun : vous verriez chacun l'horaire de l'autre.</span></div>
+      <span class="fc-ligne"><button type="button" class="btn-principal petit" data-cc-oui="${x.id}">Accepter</button><button type="button" class="btn-secondaire petit" data-cc-non="${x.id}">Refuser</button></span>`).join("");
+    const sel = $("#hr-qui");
+    sel.innerHTML = `<option value="">Mon horaire</option>` + (lies.length ? `<optgroup label="Calendrier commun">${lies.map((x) => `<option value="${x.autre}">${esc(x.nom)}</option>`).join("")}</optgroup>` : "");
+    sel.value = hr.vue && lies.some((x) => x.autre === hr.vue.id) ? hr.vue.id : "";
+    if (hr.vue && !lies.some((x) => x.autre === hr.vue.id)) { hr.vue = null; rendreHoraire(); return; }
+    hr.quiVisible = lies.length > 0;
+    majCommunsVisibles();
+    try { hydraterPastilles($("#hr-cc-liste")); } catch { /* facultatif */ }
+  }
+  function majCommunsVisibles() {
+    const cal = etat.vue === "horaire" && hr.onglet === "calendrier" && !hr.vue && hr.cible !== "conjoint" && !$("#vue-horaire").classList.contains("ctx-paie") && !$("#hr-principal").hidden;
+    $("#hr-qui-bloc").hidden = !hr.quiVisible || hr.cible === "conjoint" || !(hr.onglet === "calendrier" || hr.vue);
+    $("#hr-cc-bandeau").hidden = !cal || !cc.some((x) => x.sens === "recu" && x.statut === "en_attente");
+    const gestion = nav2() ? hr.onglet === "commun" : cal;
+    $("#hr-commun").hidden = !gestion;
+  }
+  document.addEventListener("click", async (e) => {
+    const oui = e.target.closest("[data-cc-oui]"), non = e.target.closest("[data-cc-non]"), ret = e.target.closest("[data-cc-retirer]"), voir = e.target.closest("[data-cc-voir]");
+    if (!oui && !non && !ret && !voir) return;
+    if (voir) { hr.onglet = "calendrier"; $("#hr-qui").value = voir.dataset.ccVoir; afficherHoraireDe(voir.dataset.ccVoir); $("#vue-horaire").scrollTo(0, 0); return; }
+    const b = oui || non || ret; b.disabled = true;
+    const { error } = ret ? await sb.rpc("cc_retirer", { p_id: ret.dataset.ccRetirer }) : await sb.rpc("cc_repondre", { p_id: (oui || non).dataset[oui ? "ccOui" : "ccNon"], p_accepter: !!oui });
+    b.disabled = false;
+    if (error) return toast(traduireErreur(error));
+    toast(oui ? "Calendrier commun accepté : choisissez son nom dans « Afficher »" : non ? "Invitation refusée" : "Calendrier commun retiré");
+    await chargerCommuns();
+  });
+  $("#hr-cc-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const champ = $("#hr-cc-courriel"), courriel = champ.value.trim();
+    if (!courriel || !champ.checkValidity()) { champ.focus(); return toast("Entrez le courriel Police Management du policier"); }
+    const btn = $("#hr-cc-form button"); btn.disabled = true;
+    const { error } = await sb.rpc("cc_inviter", { p_email: courriel });
+    btn.disabled = false;
+    if (error) return toast(traduireErreur(error));
+    champ.value = "";
+    toast("Invitation envoyée. Si ce courriel appartient à un policier inscrit, il pourra l'accepter dans son horaire.");
+    chargerCommuns();
+  });
   async function chargerPartagesRetire() {
     const [{ data, error }, poste] = await Promise.all([sb.rpc("mes_partages_v2"), sb.rpc("collegues_poste")]);
     if (error) return;
@@ -3152,11 +3217,11 @@ Question : ${question}
   }
   async function afficherHoraireDe(id) {
     if (!id) { hr.vue = null; rendreHoraire(); return; }
-    const pers = hr.partages.find((x) => x.id === id && x.sens === "recu") || (hr.poste || []).find((x) => x.id === id);
-    // Seulement la rotation : les exceptions et les notes restent privées (vérifié aussi par la base de données)
-    const { data, error } = await sb.rpc("rotation_collegue", { p_id: id });
+    const pers = cc.find((x) => x.autre === id);
+    // Calendrier commun : rotation, congés et TS (sans notes; congés personnels affichés « Congé »), filtré par la base de données
+    const { data, error } = await sb.rpc("cc_horaire", { p_autre: id });
     if (error) return toast(traduireErreur(error));
-    hr.vue = { id, nom: pers ? pers.nom || pers.email : "Collègue", config: data && data.cycle ? data : null, exceptions: {} };
+    hr.vue = { id, nom: pers ? pers.nom : "Calendrier commun", config: data && data.config && data.config.cycle ? data.config : null, exceptions: (data && data.exceptions) || {} };
     rendreHoraire();
   }
   $("#hr-qui").addEventListener("change", (e) => afficherHoraireDe(e.target.value));
@@ -3237,13 +3302,14 @@ Question : ${question}
     if (error) throw error;
   }
 
-  function rendreHoraire() { const r = rendreHoraireBase(); try { horaireNav2(); } catch (e) { console.warn(e); } return r; }
+  function rendreHoraire() { const r = rendreHoraireBase(); try { horaireNav2(); majCommunsVisibles(); } catch (e) { console.warn(e); } return r; }
   // Nouvelle barre : l'onglet Horaire montre seulement mon calendrier; le reste s'ouvre depuis ⋯
   function horaireNav2() {
     if (!nav2() || etat.vue !== "horaire" || $("#vue-horaire").classList.contains("ctx-paie")) return;
     $("#hr-onglets-vue").hidden = true;
     const o = hr.onglet;
-    if (o === "calendrier") { $("#hr-partage").hidden = true; $("#hr-echanges").hidden = true; if (!hr.qui) $("#hr-qui-bloc").hidden = true; }
+    if (o === "calendrier") { $("#hr-partage").hidden = true; $("#hr-echanges").hidden = true; }
+    if (o === "commun") { $("#hr-principal").hidden = true; $("#hr-titre").textContent = "Calendrier commun"; $("#hr-commun").open = true; }
     if (o === "partage") {
       $("#hr-principal").hidden = true; $("#hr-titre").textContent = "Échanges de quarts";
       $("#hr-echanges").hidden = false; $("#hr-echanges").open = true;
@@ -3306,9 +3372,9 @@ Question : ${question}
     $("#hr-lecture-vide").hidden = !(lecture && !src.config);
     $("#hr-partage").hidden = lecture || conj || enConfig || ongletStats;
     $$(".hr-mes-actions").forEach((el) => (el.hidden = lecture));
-    $("#hr-astuce").textContent = lecture ? "Rotation seulement, en lecture seule. Les vacances, congés personnels et notes de votre collègue restent privés." : "Touchez une journée pour voir son agenda ou noter une exception. Glissez pour changer de période.";
+    $("#hr-astuce").textContent = lecture ? "Calendrier commun, en lecture seule : rotation, congés, vacances et temps supplémentaire. Les notes, la paie et les congés personnels détaillés restent privés." : "Touchez une journée pour voir son agenda ou noter une exception. Glissez pour changer de période.";
     if (!src.config) { $("#hr-resume").textContent = lecture ? "Horaire partagé" : "Aucune rotation configurée"; return; }
-    $("#hr-resume").textContent = `${lecture ? "Rotation seulement · " : conj ? "Calendrier 2 · privé · " : ""}Cycle de ${src.config.cycle.length} jours${src.config.hybride ? " · hybride" : ""}`;
+    $("#hr-resume").textContent = `${lecture ? "Calendrier commun · lecture seule · " : conj ? "Calendrier 2 · privé · " : ""}Cycle de ${src.config.cycle.length} jours${src.config.hybride ? " · hybride" : ""}`;
     const auj = aujourdhuiISO();
     // Aujourd'hui
     const q = quartDu(auj);

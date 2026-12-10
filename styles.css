@@ -3646,7 +3646,7 @@ html[data-theme="dark"] .hp-hcase, html[data-style="nuit"] .hp-hcase { color: #f
 .hp-tsoff .hp-ts { background: #ffe4de; border: 2px dashed #c43424; color: #b02a1c; font-weight: 800; border-radius: 8px; padding: 3px 7px; }
 .hp-tsoff .hp-ts::before { content: "TS"; background: #c43424; color: #fff; font-size: .62rem; border-radius: 4px; padding: 0 4px; margin-right: 5px; }
 /* Partage de l'horaire avec des collègues : retiré le 10 décembre 2026 */
-#hr-partage, #hr-qui-bloc, #hr-echanges { display: none !important; } /* échanges de quarts retirés aussi */
+#hr-partage, #hr-echanges { display: none !important; } /* échanges de quarts retirés aussi */
 /* Nouvelle barre du bas (administrateur, à l'essai) : Accueil · Horaire · Carte · Lois · ⋯ */
 body:not(.nav2) .nav2-seul { display: none !important; }
 body.nav2 .nav1-seul { display: none !important; }
@@ -3669,3 +3669,8 @@ body.nav2 #hr-onglets-vue { display: none !important; }
 .fn-section[open] > summary .fn-sec-txt small { display: none; }
 .fn-section .fn-liste { margin: 0; border: 0; border-radius: 0; box-shadow: none; animation: fn-ouvre .22s ease; }
 @keyframes fn-ouvre { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+/* Calendrier commun */
+.hr-cc-bandeau { margin: 0 0 12px; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--marque) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--marque) 35%, transparent); display: grid; gap: 8px; }
+.hr-cc-bandeau .fc-ligne { gap: 8px; }
+.cc-carte { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--ligne); margin-bottom: 8px; }
+.cc-carte .fc-ligne { gap: 8px; }

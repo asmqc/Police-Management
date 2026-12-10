@@ -35,7 +35,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://skafnhlxlptmykboqzfq.supabase.co" crossorigin>
   <link rel="stylesheet" href="assets/polices/polices.css">
-  <link rel="stylesheet" href="styles.css?v=202612102011">
+  <link rel="stylesheet" href="styles.css?v=202612102016">
 </head>
 <body>
   <!-- Chargement -->
@@ -1149,6 +1149,7 @@
       </div>
 
       <section class="panneau ts-confirmer" id="hr-tsc" hidden aria-label="Temps supplémentaire à confirmer"></section>
+      <div id="hr-cc-bandeau" class="hr-cc-bandeau" hidden></div>
       <div id="hr-principal" hidden>
         <div class="hr-aujourdhui" id="hr-aujourdhui"></div>
         <div class="hr-semaine" id="hr-semaine" aria-label="Les 7 prochains jours" hidden></div>
@@ -1294,6 +1295,19 @@
         <h3 class="intertitre">Partagés avec moi</h3>
         <div class="panneau"><ul class="liste-partages" id="hr-partages-recus"></ul></div>
       </div>
+      </details>
+      <details id="hr-commun" class="hr-plier" hidden>
+        <summary><span><b>Calendrier commun <span class="badge-ligne" id="hr-commun-nb" hidden></span></b><small>Voir l'horaire d'un autre policier qui a l'app, et lui montrer le vôtre</small></span></summary>
+        <div class="hr-plier-corps">
+          <p class="aide">Invitez un policier inscrit à Police Management, même d'un autre corps de police. Quand il accepte, vous voyez chacun l'horaire de l'autre : rotation, congés, vacances, temps supplémentaire et heures. Jamais vos notes, votre paie, vos événements ni votre 2ᵉ calendrier; les congés personnels (maladie, famille, etc.) s'affichent seulement comme « Congé ». Chacun peut retirer le calendrier commun en tout temps.</p>
+          <div id="hr-cc-recus"></div>
+          <h3 class="intertitre">Mes calendriers communs</h3>
+          <ul class="liste-partages" id="hr-cc-liste"></ul>
+          <form id="hr-cc-form" class="panneau" novalidate>
+            <label for="hr-cc-courriel">Inviter un policier</label>
+            <div class="fc-ligne"><input id="hr-cc-courriel" type="email" placeholder="Son courriel Police Management" autocomplete="off" aria-label="Courriel du policier"><button type="submit" class="btn-ok">Inviter</button></div>
+          </form>
+        </div>
       </details>
       <details id="hr-echanges" class="hr-plier" hidden>
         <summary><span><b>Échanges de quarts <span class="badge-ligne" id="hr-echanges-nb" hidden></span></b><small>Offrir un quart à votre poste ou prendre celui d'un collègue</small></span></summary>
@@ -2694,10 +2708,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=202612102011"></script>
+  <script src="config.js?v=202612102016"></script>
   <script src="assets/lib/supabase-2.45.4.js"></script>
-  <script src="i18n.js?v=202612102011"></script>
-  <script src="saison.js?v=202612102011"></script>
-  <script src="app.js?v=202612102011"></script>
+  <script src="i18n.js?v=202612102016"></script>
+  <script src="saison.js?v=202612102016"></script>
+  <script src="app.js?v=202612102016"></script>
 </body>
 </html>
