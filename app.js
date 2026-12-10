@@ -3444,14 +3444,53 @@ Question : ${question}
     }
     return l.sort((a, b) => a.iso.localeCompare(b.iso));
   }
+  // Après un TS (une fois l'heure de fin passée) : « Est-ce que le temps supplémentaire a été alimenté dans le système policier ? »
+  // À l'essai pour l'administrateur. « Pas encore » le redemande le lendemain.
+  const alimOffert = () => nav2();
+  const lirePlusTard = () => { try { return JSON.parse(localStorage.getItem("pm-ts-alim-plus-tard") || "{}"); } catch { return {}; } };
+  function tsAAlimenter() {
+    if (!alimOffert()) return [];
+    const l = [], maintenant = new Date(), depuis = isoPlus(aujourdhuiISO(), -21), plusTard = lirePlusTard(), auj = aujourdhuiISO();
+    for (const [iso, ex] of Object.entries(hr.exceptions || {})) {
+      if (!ex || iso < depuis) continue;
+      const parts = [];
+      if (ex.type === "X" && ex.debut && ex.fin) parts.push(["X", ex]);
+      for (const k of ["tspAvant", "tsp"]) if (ex[k] && ex[k].debut && ex[k].fin) parts.push([k, ex[k]]);
+      if (ex.type !== "X" && ex.plusInfo && ex.plusInfo.X && ex.plusInfo.X.debut && ex.plusInfo.X.fin) parts.push(["plusX", ex.plusInfo.X]);
+      for (const [partie, o] of parts) {
+        if (o.aConfirmer || o.alimente || finTS(iso, o.debut, o.fin) > maintenant) continue;
+        if ((plusTard[`${iso}|${partie}`] || "") >= auj) continue;
+        l.push({ iso, partie, debut: o.debut, fin: o.fin });
+      }
+    }
+    return l.sort((a, b) => a.iso.localeCompare(b.iso));
+  }
+  function partieTs(ex, partie) { return !ex ? null : partie === "X" ? ex : partie === "plusX" ? ex.plusInfo && ex.plusInfo.X : ex[partie]; }
   function rendreTsAConfirmer() {
-    const l = hr.config ? tsAConfirmer() : [];
-    const html = l.length ? `<h3>Temps supplémentaire à confirmer <span class="pastille-n">${l.length}</span></h3>
+    const l = hr.config ? tsAConfirmer() : [], la = hr.config ? tsAAlimenter() : [];
+    const htmlAlim = la.length ? `<h3>Temps supplémentaire à entrer <span class="pastille-n">${la.length}</span></h3>
+      <p class="tsa-question">Est-ce que le temps supplémentaire a été alimenté dans le système policier ?</p>
+      <ul>${la.map((t) => `<li><div><b>${esc(dateCourte(t.iso, true))}</b><small>${esc(t.partie === "plusX" ? "TS" : PARTIES_TS[t.partie].replace("Journée de temps supplémentaire", "Journée de TS"))} · ${esc(t.debut)} – ${esc(t.fin)}</small></div>
+        <div class="tsc-boutons"><button type="button" class="btn-ok petit" data-tsa="oui" data-iso="${t.iso}" data-partie="${t.partie}">Oui, c'est fait</button><button type="button" class="btn-secondaire petit" data-tsa="plus-tard" data-iso="${t.iso}" data-partie="${t.partie}">Pas encore</button></div></li>`).join("")}</ul>` : "";
+    const html = (l.length ? `<h3>Temps supplémentaire à confirmer <span class="pastille-n">${l.length}</span></h3>
       <p class="aide">Inscrit d'avance : l'avez-vous fait ? « Pas fait » l'enlève de votre horaire, de vos heures et de votre paie.</p>
       <ul>${l.map((t) => `<li><div><b>${esc(dateCourte(t.iso, true))}</b><small>${esc(PARTIES_TS[t.partie])}${t.debut ? ` · ${esc(t.debut)} – ${esc(t.fin)}` : ""}</small></div>
-        <div class="tsc-boutons"><button type="button" class="btn-ok petit" data-tsc="fait" data-iso="${t.iso}" data-partie="${t.partie}">Fait</button><button type="button" class="btn-secondaire petit" data-tsc="non" data-iso="${t.iso}" data-partie="${t.partie}">Pas fait</button><button type="button" class="lien" data-tsc="modifier" data-iso="${t.iso}" data-partie="${t.partie}">Modifier les heures</button></div></li>`).join("")}</ul>` : "";
-    for (const id of ["#ac-tsc", "#hr-tsc"]) { const el = $(id); if (!el) continue; el.innerHTML = html; el.hidden = !l.length || (id === "#hr-tsc" && (!!hr.vue || hr.cible === "conjoint" || hr.onglet === "stats" || !$("#hr-form").hidden)); }
+        <div class="tsc-boutons"><button type="button" class="btn-ok petit" data-tsc="fait" data-iso="${t.iso}" data-partie="${t.partie}">Fait</button><button type="button" class="btn-secondaire petit" data-tsc="non" data-iso="${t.iso}" data-partie="${t.partie}">Pas fait</button><button type="button" class="lien" data-tsc="modifier" data-iso="${t.iso}" data-partie="${t.partie}">Modifier les heures</button></div></li>`).join("")}</ul>` : "") + htmlAlim;
+    for (const id of ["#ac-tsc", "#hr-tsc"]) { const el = $(id); if (!el) continue; el.innerHTML = html; el.hidden = !(l.length || la.length) || (id === "#hr-tsc" && (!!hr.vue || hr.cible === "conjoint" || hr.onglet === "stats" || !$("#hr-form").hidden)); }
   }
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-tsa]"); if (!b) return;
+    const iso = b.dataset.iso, partie = b.dataset.partie;
+    if (b.dataset.tsa === "plus-tard") {
+      const p = lirePlusTard(); p[`${iso}|${partie}`] = aujourdhuiISO();
+      try { localStorage.setItem("pm-ts-alim-plus-tard", JSON.stringify(p)); } catch { /* facultatif */ }
+      rendreTsAConfirmer(); return toast("D'accord, je vous le redemande demain.");
+    }
+    const o = partieTs(hr.exceptions[iso], partie); if (!o) return;
+    o.alimente = aujourdhuiISO(); b.disabled = true;
+    try { await sauverHoraire(); rendreTsAConfirmer(); if (etat.vue === "horaire") rendreHoraire(); toast("Noté : TS entré dans le système."); }
+    catch (err) { delete o.alimente; b.disabled = false; toast(traduireErreur(err)); }
+  });
   document.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-tsc]"); if (!b) return;
     const iso = b.dataset.iso, partie = b.dataset.partie, action = b.dataset.tsc;
@@ -3819,7 +3858,7 @@ Question : ${question}
       <h4>${esc(new Date(iso + "T12:00").toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" }))}</h4>
       ${rotationVisible() && qq.code && !(qq.code === "C" && !qq.note && !qq.tsps.length) ? `<button type="button" class="ag-quart" data-quart="${iso}">
         <span class="chip-grand q q-${esc(qq.code)}">${esc(qq.code)}</span>
-        <span><b>${esc(QUARTS[qq.code].nom)}</b>${travail ? ` <span class="ref">${esc(heuresDe(qq.code, undefined, iso))}</span>` : ""}${qq.motif ? `<small>${esc(qq.motif)}</small>` : ""}${qq.tsps.filter((t) => t.moment !== "plus").map((t) => `<small class="tsp-ligne">${grilleClaire() ? `+ TS ${t.moment === "avant" ? "avant le quart" : "après le quart"}` : `+ Temps supp. ${t.moment === "avant" ? "avant" : "après"}`} : ${esc(t.debut)} – ${esc(t.fin)}${+t.maj === 2 ? " (× 2)" : ""}${t.pris === "banque" ? " · compensé" : ""}</small>`).join("")}${qq.note ? `<small>${esc(qq.note)}</small>` : ""}</span>
+        <span><b>${esc(QUARTS[qq.code].nom)}</b>${travail ? ` <span class="ref">${esc(heuresDe(qq.code, undefined, iso))}</span>` : ""}${qq.motif ? `<small>${esc(qq.motif)}</small>` : ""}${qq.tsps.filter((t) => t.moment !== "plus").map((t) => `<small class="tsp-ligne">${grilleClaire() ? `+ TS ${t.moment === "avant" ? "avant le quart" : "après le quart"}` : `+ Temps supp. ${t.moment === "avant" ? "avant" : "après"}`} : ${esc(t.debut)} – ${esc(t.fin)}${+t.maj === 2 ? " (× 2)" : ""}${t.pris === "banque" ? " · compensé" : ""}${alimOffert() ? (t.alimente ? " · ✓ entré dans le système" : t.aConfirmer ? "" : finTS(iso, t.debut, t.fin) <= new Date() ? " · à entrer dans le système" : "") : ""}</small>`).join("")}${qq.note ? `<small>${esc(qq.note)}</small>` : ""}</span>
         ${lecture ? "" : `<i>Modifier</i>`}</button>${peutOffrir ? `<button type="button" class="lien ag-offrir" data-offrir="${iso}">Offrir ce quart à mon poste</button>` : ""}` : ""}
       ${rotationVisible() ? (qq.plus || []).map((k) => { const inf = ((affichee().exceptions || {})[iso] || {}).plusInfo?.[k] || {};
         return `<div class="ag-quart ag-plus-ligne" data-plus-ligne="${esc(k)}">

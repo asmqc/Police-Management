@@ -3825,3 +3825,6 @@ body.nav2 #hr-onglets-vue { display: none !important; }
 }
 @media (min-width: 700px) { #hr-grille.g2 button { min-height: 80px; } #hr-grille.g2 .g2-mot { font-size: .78rem; } }
 #hr-offrir { display: none !important; } /* échanges de quarts retirés */
+.ts-confirmer .tsa-question { margin: 2px 0 8px; font-weight: 800; color: #C81E3A; }
+.ts-confirmer h3 + .tsa-question { margin-top: 0; }
+.ts-confirmer ul + h3 { margin-top: 14px; }
