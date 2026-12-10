@@ -10347,6 +10347,131 @@ Format :
     sc2.onload = () => ok(window.jspdf); sc2.onerror = () => { jsPdfCharge = null; ko(new Error("module PDF indisponible")); };
     document.head.appendChild(sc2);
   }));
+  /* ---- Thème du PDF selon la saison et les fêtes de la semaine affichée (comme le décor du site) ---- */
+  function paquesDe(a) { // dimanche de Pâques (calcul grégorien)
+    const b = a % 19, c = Math.floor(a / 100), d = a % 100, e = Math.floor(c / 4), f = c % 4, g = Math.floor((c + 8) / 25), h = Math.floor((c - g + 1) / 3);
+    const i = (19 * b + c - e - h + 15) % 30, k = Math.floor(d / 4), l = d % 4, m = (32 + 2 * f + 2 * k - i - l) % 7, n = Math.floor((b + 11 * i + 22 * m) / 451);
+    const mois = Math.floor((i + m - 7 * n + 114) / 31), jour = ((i + m - 7 * n + 114) % 31) + 1;
+    return `${a}-${String(mois).padStart(2, "0")}-${String(jour).padStart(2, "0")}`;
+  }
+  const nieme = (a, mois, jsem, n) => { const d = new Date(a, mois - 1, 1, 12); while (d.getDay() !== jsem) d.setDate(d.getDate() + 1); d.setDate(d.getDate() + 7 * (n - 1)); return d.toISOString().slice(0, 10); };
+  function fetesDe(a) {
+    const pq = paquesDe(a), pat = (() => { const d = new Date(a, 4, 24, 12); while (d.getDay() !== 1) d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); })();
+    return {
+      [`${a}-01-01`]: "Jour de l'An", [`${a}-02-14`]: "Saint-Valentin", [isoPlus(pq, -2)]: "Vendredi saint", [pq]: "Pâques", [isoPlus(pq, 1)]: "Lundi de Pâques",
+      [nieme(a, 5, 0, 2)]: "Fête des mères", [pat]: "Patriotes", [nieme(a, 6, 0, 3)]: "Fête des pères", [`${a}-06-24`]: "Fête nationale", [`${a}-07-01`]: "Fête du Canada",
+      [nieme(a, 9, 1, 1)]: "Fête du Travail", [nieme(a, 10, 1, 2)]: "Action de grâce", [`${a}-10-31`]: "Halloween", [`${a}-11-11`]: "Jour du Souvenir",
+      [`${a}-12-24`]: "Réveillon", [`${a}-12-25`]: "Noël", [`${a}-12-26`]: "Lendemain de Noël", [`${a}-12-31`]: "Veille du jour de l'An",
+    };
+  }
+  const feteDu = (iso) => fetesDe(+iso.slice(0, 4))[iso] || "";
+  const THEMES_PDF = {
+    noel: { haut: [20, 66, 50], bas: [8, 30, 24], accent: [236, 186, 64], encre: [10, 34, 26], sous: [200, 226, 214], voeu: "Joyeuses Fêtes", motifs: ["guirlande", "flocons", "etoiles"], embleme: "sapin" },
+    nouvelan: { haut: [30, 26, 72], bas: [8, 8, 26], accent: [240, 196, 90], encre: [12, 10, 36], sous: [206, 204, 236], voeu: "Bonne année", motifs: ["feux", "confettis", "etoiles"], embleme: "etoile" },
+    hiver: { haut: [30, 70, 120], bas: [12, 30, 60], accent: [150, 212, 246], encre: [12, 30, 60], sous: [204, 224, 244], voeu: "Bon hiver, soyez prudents", motifs: ["flocons"], embleme: "flocon" },
+    valentin: { haut: [150, 26, 62], bas: [74, 10, 32], accent: [255, 170, 190], encre: [74, 10, 32], sous: [255, 214, 224], voeu: "Bonne Saint-Valentin", motifs: ["coeurs"], embleme: "coeur" },
+    paques: { haut: [110, 84, 168], bas: [62, 44, 108], accent: [252, 220, 120], encre: [52, 36, 92], sous: [228, 218, 250], voeu: "Joyeuses Pâques", motifs: ["oeufs", "petales"], embleme: "oeuf" },
+    printemps: { haut: [46, 120, 96], bas: [20, 66, 54], accent: [248, 184, 204], encre: [18, 60, 48], sous: [210, 238, 226], voeu: "Bon printemps", motifs: ["petales"], embleme: "fleur" },
+    fetenationale: { haut: [0, 74, 170], bas: [0, 34, 100], accent: [255, 255, 255], encre: [0, 40, 110], sous: [206, 224, 255], voeu: "Bonne Fête nationale", motifs: ["feux", "lys"], embleme: "lys" },
+    canada: { haut: [196, 26, 36], bas: [120, 10, 20], accent: [255, 255, 255], encre: [120, 10, 20], sous: [255, 216, 216], voeu: "Bonne fête du Canada", motifs: ["erables", "feux"], embleme: "erable" },
+    ete: { haut: [32, 44, 104], bas: [226, 116, 66], accent: [255, 206, 96], encre: [40, 30, 70], sous: [255, 232, 210], voeu: "Bon été", motifs: ["soleil", "lucioles"], embleme: "soleil" },
+    automne: { haut: [104, 40, 22], bas: [46, 18, 12], accent: [246, 150, 48], encre: [56, 22, 14], sous: [246, 216, 196], voeu: "Bel automne", motifs: ["erables"], embleme: "erable" },
+    halloween: { haut: [54, 20, 84], bas: [16, 8, 30], accent: [255, 136, 24], encre: [30, 12, 50], sous: [226, 206, 246], voeu: "Joyeuse Halloween", motifs: ["lune", "chauvesouris", "citrouilles"], embleme: "citrouille" },
+    souvenir: { haut: [44, 44, 52], bas: [16, 16, 20], accent: [214, 36, 46], encre: [20, 20, 26], sous: [214, 214, 222], voeu: "Nous nous souviendrons", motifs: ["coquelicots"], embleme: "coquelicot" },
+  };
+  function themePdf(iso) {
+    let force = null; try { force = localStorage.getItem("pm-pdf-theme"); } catch {} // essais seulement
+    if (force && THEMES_PDF[force]) return { cle: force, ...THEMES_PDF[force] };
+    const a = +iso.slice(0, 4), v = +iso.slice(5, 7) * 100 + +iso.slice(8, 10), pq = paquesDe(a);
+    let cle;
+    if (v >= 1229 || v <= 103) cle = "nouvelan";
+    else if (v >= 1115 || v <= 106) cle = "noel";
+    else if (v >= 208 && v <= 215) cle = "valentin";
+    else if (iso >= isoPlus(pq, -6) && iso <= isoPlus(pq, 1)) cle = "paques";
+    else if (v >= 618 && v <= 625) cle = "fetenationale";
+    else if (v >= 626 && v <= 703) cle = "canada";
+    else if (v >= 1022 && v <= 1031) cle = "halloween";
+    else if (v >= 1104 && v <= 1111) cle = "souvenir";
+    else cle = v <= 319 ? "hiver" : v <= 620 ? "printemps" : v <= 921 ? "ete" : "automne";
+    const t = { cle, ...THEMES_PDF[cle] };
+    if (cle === "nouvelan") t.voeu = `Bonne année ${v >= 1229 ? a + 1 : a}`;
+    return t;
+  }
+  // Motifs dessinés en vectoriel (net à l'impression, aucune image)
+  function motifsPdf(doc) {
+    const poly = (pts, st) => { const d = []; for (let i = 1; i < pts.length; i++) d.push([pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]]); doc.lines(d, pts[0][0], pts[0][1], [1, 1], st || "F", true); };
+    const forme = (base, x, y, s, rot = 0) => base.map(([a, b]) => [x + (a * Math.cos(rot) - b * Math.sin(rot)) * s, y + (a * Math.sin(rot) + b * Math.cos(rot)) * s]);
+    const ERABLE = [[0, -1], [0.12, -0.62], [0.32, -0.72], [0.26, -0.32], [0.62, -0.5], [0.55, -0.32], [0.85, -0.22], [0.62, -0.02], [0.72, 0.14], [0.3, 0.1], [0.34, 0.32], [0.05, 0.22], [0.05, 0.62], [-0.05, 0.62], [-0.05, 0.22], [-0.34, 0.32], [-0.3, 0.1], [-0.72, 0.14], [-0.62, -0.02], [-0.85, -0.22], [-0.55, -0.32], [-0.62, -0.5], [-0.26, -0.32], [-0.32, -0.72], [-0.12, -0.62]];
+    const CHAUVE = [[-1, -0.1], [-0.55, -0.38], [-0.16, -0.12], [-0.09, -0.3], [0, -0.16], [0.09, -0.3], [0.16, -0.12], [0.55, -0.38], [1, -0.1], [0.72, 0.04], [0.52, 0], [0.36, 0.16], [0.16, 0.06], [0, 0.22], [-0.16, 0.06], [-0.36, 0.16], [-0.52, 0], [-0.72, 0.04]];
+    const LYS = [[0, -1], [0.16, -0.7], [0.18, -0.35], [0.08, -0.05], [0.3, -0.12], [0.5, -0.5], [0.78, -0.55], [0.9, -0.3], [0.72, -0.08], [0.6, -0.2], [0.58, 0.05], [0.25, 0.18], [0.12, 0.18], [0.2, 0.45], [0.38, 0.62], [0.14, 0.64], [0, 0.5], [-0.14, 0.64], [-0.38, 0.62], [-0.2, 0.45], [-0.12, 0.18], [-0.25, 0.18], [-0.58, 0.05], [-0.6, -0.2], [-0.72, -0.08], [-0.9, -0.3], [-0.78, -0.55], [-0.5, -0.5], [-0.3, -0.12], [-0.08, -0.05], [-0.18, -0.35], [-0.16, -0.7]];
+    const etoile = (x, y, r, rot = -Math.PI / 2) => poly(Array.from({ length: 10 }, (_, i) => { const a = rot + (i * Math.PI) / 5, R = i % 2 ? r * 0.42 : r; return [x + Math.cos(a) * R, y + Math.sin(a) * R]; }));
+    const coeur = (x, y, s) => poly(Array.from({ length: 28 }, (_, i) => { const t = (i / 28) * Math.PI * 2; return [x + (16 * Math.sin(t) ** 3) / 17 * s, y - (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17 * s]; }));
+    const ellipseR = (x, y, rx, ry, rot) => poly(Array.from({ length: 20 }, (_, i) => { const t = (i / 20) * Math.PI * 2, a = Math.cos(t) * rx, b = Math.sin(t) * ry; return [x + a * Math.cos(rot) - b * Math.sin(rot), y + a * Math.sin(rot) + b * Math.cos(rot)]; }));
+    const flocon = (x, y, r, rot) => { doc.setLineCap("round"); for (let i = 0; i < 6; i++) { const a = rot + (i * Math.PI) / 3, dx = Math.cos(a), dy = Math.sin(a); doc.line(x, y, x + dx * r, y + dy * r); const bx = x + dx * r * 0.55, by = y + dy * r * 0.55; doc.line(bx, by, bx + Math.cos(a + 0.7) * r * 0.32, by + Math.sin(a + 0.7) * r * 0.32); doc.line(bx, by, bx + Math.cos(a - 0.7) * r * 0.32, by + Math.sin(a - 0.7) * r * 0.32); } doc.setLineCap("butt"); };
+    const feu = (x, y, r, coul, n = 14) => { doc.setDrawColor(...coul); doc.setFillColor(...coul); doc.setLineCap("round"); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; doc.setLineWidth(0.9); doc.line(x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.3, x + Math.cos(a) * r * 0.85, y + Math.sin(a) * r * 0.85); doc.circle(x + Math.cos(a) * r, y + Math.sin(a) * r, 1.1, "F"); } doc.setLineCap("butt"); };
+    const citrouille = (x, y, s) => { doc.setFillColor(236, 118, 20); doc.ellipse(x - s * 0.42, y, s * 0.55, s * 0.72, "F"); doc.ellipse(x + s * 0.42, y, s * 0.55, s * 0.72, "F"); doc.setFillColor(250, 140, 34); doc.ellipse(x, y, s * 0.6, s * 0.78, "F"); doc.setFillColor(70, 120, 40); doc.rect(x - s * 0.08, y - s * 1.02, s * 0.16, s * 0.3, "F"); doc.setFillColor(40, 18, 8); poly([[x - s * 0.36, y - s * 0.12], [x - s * 0.16, y - s * 0.12], [x - s * 0.26, y - s * 0.32]]); poly([[x + s * 0.16, y - s * 0.12], [x + s * 0.36, y - s * 0.12], [x + s * 0.26, y - s * 0.32]]); poly([[x - s * 0.36, y + s * 0.18], [x + s * 0.36, y + s * 0.18], [x + s * 0.2, y + s * 0.4], [x, y + s * 0.3], [x - s * 0.2, y + s * 0.4]]); };
+    const coquelicot = (x, y, s) => { doc.setFillColor(214, 30, 40); for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2 + 0.4; doc.circle(x + Math.cos(a) * s * 0.42, y + Math.sin(a) * s * 0.42, s * 0.55, "F"); } doc.setFillColor(20, 20, 20); doc.circle(x, y, s * 0.24, "F"); };
+    const oeuf = (x, y, s, c, rot) => { doc.setFillColor(...c); ellipseR(x, y, s * 0.72, s, rot); doc.setDrawColor(255, 255, 255); doc.setLineWidth(1); const a = Math.cos(rot), b = Math.sin(rot); for (const k of [-0.2, 0.15]) doc.line(x - a * s * 0.68 - b * k * s, y - b * s * 0.68 + a * k * s, x + a * s * 0.68 - b * k * s, y + b * s * 0.68 + a * k * s); };
+    const sapin = (x, y, s, c) => { doc.setFillColor(...c); for (const [w, yy] of [[0.55, -0.55], [0.75, -0.15], [0.95, 0.25]]) poly([[x, y + (yy - 0.55) * s], [x + w * s, y + (yy + 0.2) * s], [x - w * s, y + (yy + 0.2) * s]]); doc.rect(x - 0.12 * s, y + 0.45 * s, 0.24 * s, 0.28 * s, "F"); };
+    return { poly, forme, ERABLE, CHAUVE, LYS, etoile, coeur, ellipseR, flocon, feu, citrouille, coquelicot, oeuf, sapin };
+  }
+  function hasardPdf(graine) { let a = 0; for (const c of graine) a = (Math.imul(a ^ c.charCodeAt(0), 2654435761) >>> 0); return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  // décor du bandeau : W × Hb, motifs semés au hasard (toujours les mêmes pour une même semaine)
+  function decorPdf(doc, th, W, Hb, graine, opa) {
+    const f = motifsPdf(doc), r = hasardPdf(graine), h = (a, b) => a + r() * (b - a);
+    // jamais sur le titre ni sur les dates
+    const libre = (x, y) => !(x > 10 && x < 470 && y > 16 && y < 92) && !(x > W - 330 && y > 30 && y < 92);
+    const zone = () => { for (let n = 0; n < 40; n++) { const x = r() < 0.6 ? h(470, W - 330) : h(0, W), y = h(6, Hb - 8); if (libre(x, y)) return [x, y]; } return [h(480, W - 340), h(10, Hb - 10)]; };
+    const blanc = [255, 255, 255];
+    for (const m of th.motifs) {
+      if (m === "flocons") { doc.setDrawColor(...blanc); for (let i = 0; i < 26; i++) { const [x, y] = zone(), s = h(3, 11); opa(h(0.12, 0.45)); doc.setLineWidth(s > 7 ? 0.9 : 0.6); if (s > 6) f.flocon(x, y, s, h(0, 1)); else { doc.setFillColor(...blanc); doc.circle(x, y, s * 0.22, "F"); } } }
+      else if (m === "etoiles") { for (let i = 0; i < 14; i++) { const [x, y] = zone(); opa(h(0.35, 0.9)); doc.setFillColor(...th.accent); f.etoile(x, y, h(1.6, 4.2)); } }
+      else if (m === "guirlande") {
+        const couls = [[232, 54, 54], th.accent, [64, 190, 110], [80, 160, 255], [255, 140, 60]];
+        const swag = 128, base = Hb - 13, sag = 9; let k = 0; opa(0.85); doc.setDrawColor(20, 40, 30); doc.setLineWidth(0.9);
+        for (let x0 = -swag / 2; x0 < W; x0 += swag) {
+          const pts = Array.from({ length: 17 }, (_, i) => [x0 + (i / 16) * swag, base + Math.sin((i / 16) * Math.PI) * sag]);
+          for (let i = 1; i < pts.length; i++) doc.line(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+          for (const t of [0.17, 0.39, 0.61, 0.83]) {
+            const bx = x0 + t * swag, by = base + Math.sin(t * Math.PI) * sag, c = couls[k++ % couls.length];
+            opa(0.28); doc.setFillColor(...c); doc.circle(bx, by + 5.5, 6.5, "F");
+            opa(1); doc.setFillColor(...c); doc.ellipse(bx, by + 5.5, 2.6, 3.7, "F"); doc.setFillColor(190, 190, 170); doc.rect(bx - 1.6, by + 0.6, 3.2, 2, "F");
+            opa(0.7); doc.setFillColor(255, 255, 255); doc.circle(bx - 0.8, by + 4.4, 0.7, "F"); opa(0.85);
+          }
+        }
+      }
+      else if (m === "feux") { const couls = th.cle === "fetenationale" ? [blanc, [140, 190, 255], blanc] : th.cle === "canada" ? [blanc, [255, 200, 200]] : [th.accent, [255, 120, 160], [120, 220, 255], blanc]; for (let i = 0; i < 7; i++) { const [x, y] = zone(); opa(h(0.35, 0.75)); f.feu(x, y, h(9, 20), couls[i % couls.length], 12 + Math.floor(r() * 6)); } }
+      else if (m === "confettis") { const couls = [th.accent, [255, 110, 150], [110, 210, 255], [160, 255, 170], blanc]; for (let i = 0; i < 40; i++) { const [x, y] = zone(); opa(h(0.5, 0.9)); doc.setFillColor(...couls[i % couls.length]); f.poly(f.forme([[-1, -0.4], [1, -0.4], [1, 0.4], [-1, 0.4]], x, y, h(2, 3.6), h(0, 3.14))); } }
+      else if (m === "coeurs") { for (let i = 0; i < 18; i++) { const [x, y] = zone(); opa(h(0.18, 0.6)); doc.setFillColor(...(i % 3 ? th.accent : blanc)); f.coeur(x, y, h(3.5, 10)); } }
+      else if (m === "petales") { const couls = th.cle === "paques" ? [[255, 214, 230], [255, 244, 200], [214, 240, 220]] : [[248, 184, 204], [252, 214, 224], blanc]; for (let i = 0; i < 26; i++) { const [x, y] = zone(); opa(h(0.35, 0.8)); doc.setFillColor(...couls[i % couls.length]); f.ellipseR(x, y, h(2.2, 4), h(1.2, 2.2), h(0, 3.14)); } }
+      else if (m === "oeufs") { const couls = [[255, 196, 214], [180, 226, 255], [255, 236, 150], [190, 240, 190]]; for (let i = 0; i < 7; i++) { const x = h(460, W - 300), y = h(22, Hb - 22); opa(0.9); f.oeuf(x, y, h(7, 12), couls[i % 4], h(-0.5, 0.5)); } }
+      else if (m === "erables") { const couls = th.cle === "canada" ? [blanc] : [[217, 72, 28], [232, 121, 42], [192, 57, 43], [242, 163, 58], [169, 58, 31]]; for (let i = 0; i < 16; i++) { const [x, y] = zone(); opa(th.cle === "canada" ? h(0.15, 0.4) : h(0.55, 0.9)); doc.setFillColor(...couls[i % couls.length]); f.poly(f.forme(f.ERABLE, x, y, h(6, 15), h(-0.8, 0.8))); } }
+      else if (m === "lys") { doc.setFillColor(...blanc); for (let i = 0; i < 6; i++) { const [x, y] = zone(); opa(h(0.12, 0.3)); f.poly(f.forme(f.LYS, x, y, h(9, 16), 0)); } }
+      else if (m === "lucioles") { for (let i = 0; i < 30; i++) { const [x, y] = zone(); doc.setFillColor(255, 236, 140); opa(0.08); doc.circle(x, y, 6, "F"); opa(0.18); doc.circle(x, y, 3, "F"); opa(0.95); doc.circle(x, y, 1.1, "F"); } }
+      else if (m === "soleil") { doc.setFillColor(255, 214, 110); for (const [rr, o] of [[64, 0.08], [46, 0.12], [32, 0.2], [22, 0.9]]) { opa(o); doc.circle(W * 0.56, Hb + 6, rr, "F"); } }
+      else if (m === "lune") { opa(0.12); doc.setFillColor(255, 240, 200); doc.circle(W * 0.55, 40, 40, "F"); opa(0.95); doc.circle(W * 0.55, 40, 24, "F"); }
+      else if (m === "chauvesouris") { doc.setFillColor(12, 6, 20); for (let i = 0; i < 9; i++) { const [x, y] = zone(); opa(h(0.6, 0.95)); f.poly(f.forme(f.CHAUVE, x, y, h(7, 14), h(-0.3, 0.3))); } }
+      else if (m === "citrouilles") { for (let i = 0; i < 4; i++) { opa(1); f.citrouille(470 + i * 70 + h(-10, 10), Hb - 16 + h(-3, 2), h(9, 13)); } }
+      else if (m === "coquelicots") { for (let i = 0; i < 9; i++) { const [x, y] = zone(); opa(h(0.55, 0.95)); f.coquelicot(x, y, h(5, 10)); } }
+    }
+    opa(1);
+  }
+  function emblemePdf(doc, th, x, y, s, coul) {
+    const f = motifsPdf(doc); doc.setFillColor(...coul); doc.setDrawColor(...coul);
+    switch (th.embleme) {
+      case "sapin": f.sapin(x, y, s, coul); doc.setFillColor(...th.accent); f.etoile(x, y - 1.15 * s, s * 0.28); break;
+      case "etoile": f.etoile(x, y, s); break;
+      case "flocon": doc.setLineWidth(1.2); f.flocon(x, y, s, 0); break;
+      case "coeur": f.coeur(x, y, s); break;
+      case "oeuf": f.oeuf(x, y, s, coul, 0.2); break;
+      case "fleur": for (let i = 0; i < 5; i++) { const a = (i * 2 * Math.PI) / 5; doc.circle(x + Math.cos(a) * s * 0.5, y + Math.sin(a) * s * 0.5, s * 0.42, "F"); } doc.setFillColor(255, 214, 90); doc.circle(x, y, s * 0.3, "F"); break;
+      case "lys": f.poly(f.forme(f.LYS, x, y, s, 0)); break;
+      case "erable": f.poly(f.forme(f.ERABLE, x, y, s, 0)); break;
+      case "soleil": doc.circle(x, y, s * 0.5, "F"); doc.setLineWidth(1.3); doc.setLineCap("round"); for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; doc.line(x + Math.cos(a) * s * 0.72, y + Math.sin(a) * s * 0.72, x + Math.cos(a) * s, y + Math.sin(a) * s); } doc.setLineCap("butt"); break;
+      case "citrouille": f.citrouille(x, y, s * 0.85); break;
+      case "coquelicot": f.coquelicot(x, y, s * 0.8); break;
+    }
+  }
   let policesPdf = null;
   const chargerPolicesPdf = () => policesPdf || (policesPdf = Promise.all(["Overpass-Regular", "Overpass-SemiBold", "Overpass-ExtraBold", "PlexMono-SemiBold"].map(async (n) => {
     const r = await fetch(`assets/polices/pdf/${n}.ttf`); if (!r.ok) throw new Error(n);
@@ -10375,6 +10500,8 @@ Format :
     const teinte = (c) => TEINTES[c] || TEINTES["?"];
     const unite = (etat.profil && etat.profil.unite) || "";
     const d0 = new Date(p.debut + "T12:00"), d1 = new Date(p.fin + "T12:00");
+    const th = themePdf(isoPlus(p.debut, Math.floor((g.jours.length - 1) / 2)));
+    const pale = (c, k = 0.86) => c.map((v) => Math.round(v + (255 - v) * k));
     const semaineIso = (d) => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const n = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - n); return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7); };
     const plage = d0.getMonth() === d1.getMonth()
       ? `${d0.getDate()} – ${d1.toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" })}`
@@ -10409,20 +10536,29 @@ Format :
     const s = Math.min(1, ...hauteurs.map((h, i) => h / besoin[i])); // échelle des puces et du texte des cases
     const enService = g.jours.map((j) => g.releves.reduce((a, r) => a + r.cases[j].length, 0));
     const tete = () => {
-      // bandeau marine pleine largeur, motifs discrets, filet or
-      doc.setFillColor(...MARINE); doc.rect(0, 0, W, 96, "F");
-      opa(0.06); doc.setFillColor(255, 255, 255); doc.circle(W - 120, -30, 150, "F"); doc.circle(W - 40, 110, 90, "F"); opa(1);
-      doc.setFillColor(...OR); doc.rect(0, 96, W, 3.5, "F");
+      // bandeau en dégradé aux couleurs de la saison ou de la fête, décor vectoriel, filet d'accent
+      const HB = 96, NB = 48;
+      for (let i = 0; i < NB; i++) { const k = i / (NB - 1), c = th.haut.map((v, n) => Math.round(v + (th.bas[n] - v) * k)); doc.setFillColor(...c); doc.rect(0, (i * HB) / NB, W, HB / NB + 0.6, "F"); }
+      opa(0.07); doc.setFillColor(255, 255, 255); doc.circle(W - 120, -30, 150, "F"); doc.circle(W - 40, 110, 90, "F"); opa(1);
+      decorPdf(doc, th, W, HB, p.debut + th.cle, opa);
+      doc.setFillColor(255, 255, 255); doc.rect(0, HB, W, 70, "F"); // rien ne déborde du bandeau
+      doc.setFillColor(...th.accent); doc.rect(0, HB, W, 3.5, "F");
       // écusson
-      doc.setFillColor(...OR); doc.roundedRect(M, 26, 40, 44, 9, 9, "F");
-      doc.setFillColor(...MARINE); doc.lines([[20, 0], [0, 12], [-10, 11], [-10, -11]], M + 10, 34, [1, 1], "F", true); doc.setFillColor(...OR); doc.circle(M + 20, 44.5, 3.2, "F");
-      police("b", 8.5, OR); doc.setCharSpace(2.2); doc.text("POLICE MANAGEMENT", M + 54, 34); doc.setCharSpace(0);
+      doc.setFillColor(...th.accent); doc.roundedRect(M, 26, 40, 44, 9, 9, "F");
+      doc.setFillColor(...th.encre); doc.lines([[20, 0], [0, 12], [-10, 11], [-10, -11]], M + 10, 34, [1, 1], "F", true); doc.setFillColor(...th.accent); doc.circle(M + 20, 44.5, 3.2, "F");
+      police("b", 8.5, th.accent); doc.setCharSpace(2.2); doc.text("POLICE MANAGEMENT", M + 54, 34); doc.setCharSpace(0);
       police("x", 30, [255, 255, 255]); doc.text("Horaire du poste", M + 53, 62);
-      if (unite) { police("r", 11.5, [196, 205, 222]); doc.text(unite, M + 54, 80); }
+      if (unite) { police("r", 11.5, th.sous); doc.text(unite, M + 54, 80); }
       police("x", 22, [255, 255, 255]); doc.text(plage, W - M, 56, { align: "right" });
       const sem = `SEMAINE ${semaineIso(new Date(+d0 + 3 * 864e5))}`; police("b", 8.5); doc.setCharSpace(1.6);
-      const lw = doc.getTextWidth(sem) + 18; doc.setFillColor(...OR); doc.roundedRect(W - M - lw, 66, lw, 17, 8.5, 8.5, "F");
-      doc.setTextColor(...MARINE); doc.text(sem, W - M - lw + 9, 77.6); doc.setCharSpace(0);
+      const lw = doc.getTextWidth(sem) + 18; doc.setFillColor(...th.accent); doc.roundedRect(W - M - lw, 66, lw, 17, 8.5, 8.5, "F");
+      doc.setTextColor(...th.encre); doc.text(sem, W - M - lw + 9, 77.6); doc.setCharSpace(0);
+      police("b", 10, th.sous); doc.text(th.voeu, W - M - lw - 10, 78.4, { align: "right" });
+      // coin haut gauche de la grille : emblème et vœu de la période
+      emblemePdf(doc, th, M + 14, 137, 9, th.haut);
+      police("x", 9.5, ENCRE); const vl = doc.splitTextToSize(th.voeu, lab - 40);
+      if (vl.length > 1) { police("x", 8.6, ENCRE); doc.text(doc.splitTextToSize(th.voeu, lab - 40).slice(0, 2), M + 30, 134); }
+      else { doc.text(vl[0], M + 30, 135); police("r", 7.5, GRIS); doc.text("de Police Management", M + 30, 145); }
       // légende des relèves
       let lx = M; const ly = 112;
       for (const l of lignes) {
@@ -10437,9 +10573,12 @@ Format :
       const yj = 122;
       g.jours.forEach((j, i) => {
         const d = new Date(j + "T12:00"), x = M + lab + i * colW, fds = [0, 6].includes(d.getDay());
-        if (fds) { doc.setFillColor(246, 247, 251); doc.rect(x + 1, yj, colW - 2, H - BAS - yj + 2, "F"); }
-        police("b", 7.5, fds ? ORANGE : GRIS); doc.setCharSpace(1.4);
-        doc.text(d.toLocaleDateString("fr-CA", { weekday: "long" }).toUpperCase(), x + 9, yj + 9); doc.setCharSpace(0);
+        const fete = feteDu(j);
+        if (fete) { doc.setFillColor(...pale(th.accent === undefined ? OR : (th.accent.every((v) => v > 240) ? th.haut : th.accent), 0.84)); doc.roundedRect(x + 1, yj - 4, colW - 2, H - BAS - yj + 6, 6, 6, "F"); }
+        else if (fds) { doc.setFillColor(246, 247, 251); doc.rect(x + 1, yj, colW - 2, H - BAS - yj + 2, "F"); }
+        police("b", 7.5, fete ? th.haut : fds ? ORANGE : GRIS); doc.setCharSpace(1.4);
+        const jn = d.toLocaleDateString("fr-CA", { weekday: fete ? "short" : "long" }).replace(".", "").toUpperCase(); doc.text(jn, x + 9, yj + 9); const jw = doc.getTextWidth(jn); doc.setCharSpace(0);
+        if (fete) { police("b", 6.4); const ft = couper({ "Lendemain de Noël": "Lendemain", "Veille du jour de l'An": "Veille du 1er", "Lundi de Pâques": "Lundi Pâques", "Fête du Canada": "Canada", "Fête du Travail": "Travail", "Jour du Souvenir": "Souvenir" }[fete] || fete, colW - jw - 34), fw = doc.getTextWidth(ft) + 10; doc.setFillColor(...th.haut); doc.roundedRect(x + colW - 7 - fw, yj + 1.5, fw, 10, 5, 5, "F"); doc.setTextColor(255, 255, 255); doc.text(ft, x + colW - 7 - fw / 2, yj + 8.6, { align: "center" }); }
         police("x", 19, ENCRE); doc.text(String(d.getDate()), x + 9, yj + 26);
         const wd = doc.getTextWidth(String(d.getDate()));
         police("r", 8.5, GRIS); doc.text(d.toLocaleDateString("fr-CA", { month: "short" }).replace(".", ""), x + 12 + wd, yj + 26);
@@ -10478,7 +10617,7 @@ Format :
       // carte de la rangée
       doc.setDrawColor(...TRAIT); doc.setLineWidth(0.7); doc.setFillColor(255, 255, 255);
       opa(0.92); doc.roundedRect(M + lab, y, W - 2 * M - lab, hR, 7, 7, "FD"); opa(1);
-      g.jours.forEach((j, i) => { if ([0, 6].includes(new Date(j + "T12:00").getDay())) { doc.setFillColor(248, 249, 252); doc.rect(M + lab + i * colW + 1, y + 1, colW - 2, hR - 2, "F"); } });
+      g.jours.forEach((j, i) => { if (feteDu(j)) { doc.setFillColor(...pale(th.accent.every((v) => v > 240) ? th.haut : th.accent, 0.92)); doc.rect(M + lab + i * colW + 1, y + 1, colW - 2, hR - 2, "F"); } else if ([0, 6].includes(new Date(j + "T12:00").getDay())) { doc.setFillColor(248, 249, 252); doc.rect(M + lab + i * colW + 1, y + 1, colW - 2, hR - 2, "F"); } });
       for (let i = 1; i < nJ; i++) { doc.setDrawColor(...TRAIT); doc.setLineDashPattern([1.5, 2.5], 0); doc.line(M + lab + i * colW, y + 6, M + lab + i * colW, y + hR - 6); }
       doc.setLineDashPattern([], 0);
       const ph = PUCE * s, ec = ECART * s, pw = colW - 12;
