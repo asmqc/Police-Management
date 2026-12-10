@@ -8186,79 +8186,83 @@ Format :
   const RE_CODE_INF = /(?:^|\s)(\d{1,3}(?:[.,]\d{1,2})?)\s+(\d{1,3})\s?[CG][O0Q][A-Z0]{0,4}\b/i;
   const RE_CODIF_SEULE = /^(\d{1,3})\s?[CG][O0Q][A-Z0]{0,4}$/i;
   function analyserStatsCsr(lignes) {
+    // Lecture par colonnes : sur une photo d'écran prise de biais (perspective), les rangées ne sont pas des droites,
+    // mais l'ordre de haut en bas est le même dans chaque colonne. On apparie donc chaque colonne dans l'ordre.
     const obs = (lignes || []).filter((l) => l && l.t && l.t.trim()).map((l) => ({ t: l.t.trim(), cx: l.x + (l.w || 0) / 2, cy: l.y + (l.h || 0) / 2, x: l.x, h: l.h || 0.01 }));
-    // inclinaison de la photo : en-têtes « Numéro de constat » et « Date d'infraction » sur une même rangée
-    // inclinaison : droite qui passe par les en-têtes de colonnes trouvés (numéro, statut, code, nom, immatriculation, date…)
-    const tN = obs.find((o) => /num[ée]ro de constat|num[ée]ro/i.test(o.t));
-    const tetes = obs.filter((o) => /num[ée]ro de constat|statut du (constat|rapport)|code d.?infraction|nom du d[ée]fendeur|immatriculation|compagnie|date d.?infraction|unit[ée] lieu/i.test(o.t));
-    let pente = 0;
-    if (tetes.length >= 2 && Math.max(...tetes.map((o) => o.cx)) - Math.min(...tetes.map((o) => o.cx)) > 0.2) {
-      const mx = tetes.reduce((a, o) => a + o.cx, 0) / tetes.length, my = tetes.reduce((a, o) => a + o.cy, 0) / tetes.length;
-      pente = tetes.reduce((a, o) => a + (o.cx - mx) * (o.cy - my), 0) / (tetes.reduce((a, o) => a + (o.cx - mx) ** 2, 0) || 1);
-    }
-    const yc = (o) => o.cy - pente * o.cx;
-    const hautTable = tN ? yc(tN) : -1;
-    // une rangée par numéro de constat (13 à 16 chiffres)
-    const rangs = [];
-    for (const o of obs) for (const m of o.t.replace(/\s(?=\d)/g, "").matchAll(/\d{13,16}/g)) if (yc(o) > hautTable) rangs.push({ no: m[0], y: yc(o), x: o.cx });
-    rangs.sort((a, b) => a.y - b.y);
-    const ec = []; for (let i = 1; i < rangs.length; i++) ec.push(rangs[i].y - rangs[i - 1].y);
-    ec.sort((a, b) => a - b); const pas = ec.length ? ec[Math.floor(ec.length / 2)] : 0.02;
-    const proche = (o) => { let m = null, d = Infinity; for (const r of rangs) { const e = Math.abs(r.y - yc(o)); if (e < d) { d = e; m = r; } } return m && d < pas * 0.6 ? m : null; };
-    // pied de liste : « Émis : 9 » et « Annulé / Retiré : 1 »
-    const tout = [...obs].sort((a, b) => (Math.abs(yc(a) - yc(b)) < 0.006 ? a.x - b.x : yc(a) - yc(b))).map((o) => o.t).join(" ");
-    const te = normIA(tout).match(/\bemis\s*:\s*(\d{1,4})\b/), ta = normIA(tout).match(/retire\s*:\s*(\d{1,4})\b/);
-    const pied = Math.max(...obs.filter((o) => /:\s*\d/.test(o.t) && /mis|annul|retir/i.test(o.t)).map((o) => yc(o)), Infinity);
-    // Statuts : « Demande d'annulation », « Annulé », « Demande de retrait », « Retiré » = annulés ou retirés; « Émis » = émis.
-    // Le pied de liste (« Émis : 9 », « Annulé / Retiré : 1 ») et les en-têtes ne sont jamais pris pour une rangée.
-    const basListe = rangs.length ? rangs[rangs.length - 1].y + pas * 0.7 : Infinity;
-    const horsListe = (o) => yc(o) <= hautTable || yc(o) > basListe || /:\s*\d|:\s*$/.test(o.t) || /annul[ée]*\s*\/|\/\s*retir/i.test(o.t) || /statut|constats? [ée]mis|session|derniers jours/i.test(o.t);
-    const estStatut = (o) => /annul|retir|retrait|\bemis\b|\bdemande\b/.test(normIA(o.t));
-    const morceauxS = obs.filter((o) => !horsListe(o) && estStatut(o)).sort((a, b) => yc(a) - yc(b));
-    const groupesS = [];
-    // « Demande » puis « d'annulation » (ou « de retrait ») sur deux lignes de la même case : une seule annulation
-    for (const o of morceauxS) {
-      const g = groupesS[groupesS.length - 1], suite = /^d['’e]/i.test(o.t.trim()) && g && /demande\s*$/i.test(g.t);
-      if (g && (yc(o) - g.y < pas * 0.4 || (suite && yc(o) - g.y < pas))) g.t += " " + o.t; else groupesS.push({ y: yc(o), t: o.t });
-    }
+    const RE_TETE = /num[ée]ro de constat|statut du (constat|rapport)|code d.?infraction|nom du d[ée]fendeur|immatriculation|compagnie|date d.?infraction|unit[ée] lieu/i;
+    const RE_PIED = /[ée]mis\s*:|retir[ée]\s*:|annul[ée]*\s*\//i;
+    const tetes = obs.filter((o) => RE_TETE.test(o.t)), pieds = obs.filter((o) => RE_PIED.test(o.t));
+    const yTete = tetes.length ? Math.max(...tetes.map((o) => o.cy)) : -1;
+    const yPied = pieds.length ? Math.min(...pieds.map((o) => o.cy)) : 2;
+    const dansTable = (o) => o.cy > yTete + 0.003 && o.cy < yPied - 0.003 && !RE_TETE.test(o.t) && !RE_PIED.test(o.t)
+      && !/constats? [ée]mis|session|derniers jours|choisir une date|rechercher|en cours|r[ée]imprimer|compl[ée]ments|remorquage|semblable|remplacer|^annulation$/i.test(o.t);
+    // numéros de constat (13 à 16 chiffres)
+    const numeros = [];
+    for (const o of obs) if (dansTable(o)) for (const m of o.t.replace(/\s(?=\d)/g, "").matchAll(/\d{13,16}/g)) numeros.push({ no: m[0], y: o.cy, x: o.cx, o });
+    numeros.sort((a, b) => a.y - b.y);
+    const ec = []; for (let i = 1; i < numeros.length; i++) ec.push(numeros[i].y - numeros[i - 1].y);
+    ec.sort((a, b) => a - b); let pas = ec.length ? ec[Math.floor(ec.length / 2)] : 0.02;
+    let rangs = numeros.map((n) => ({ ...n }));
+    // apparie une colonne (liste triée de haut en bas) aux rangées : dans l'ordre si le compte est le même,
+    // sinon par position relative (le premier et le dernier élément de la colonne bornent la liste)
+    const apparier = (items, poser) => {
+      if (!items.length || !rangs.length) return;
+      items.sort((a, b) => a.y - b.y);
+      if (items.length === rangs.length) { items.forEach((it, i) => poser(rangs[i], it)); return; }
+      const y0 = items[0].y, y1 = items[items.length - 1].y, r0 = rangs[0].y, r1 = rangs[rangs.length - 1].y;
+      for (const it of items) {
+        const yy = y1 > y0 && r1 > r0 && items.length > 2 ? r0 + ((it.y - y0) / (y1 - y0)) * (r1 - r0) : it.y;
+        let m = null, d = Infinity; for (const r of rangs) { const e = Math.abs(r.y - yy); if (e < d) { d = e; m = r; } }
+        if (m && d < pas * 0.6) poser(m, it);
+      }
+    };
+    // statuts (« Demande » et « d'annulation » sur deux lignes d'une même case = un seul statut)
     const statutDe = (t) => (/annul|retir|retrait|\bdemande\b/.test(normIA(t)) ? "a" : "e");
-    if (groupesS.length === rangs.length) groupesS.forEach((g, i) => (rangs[i].s = statutDe(g.t))); // un statut par rangée : dans l'ordre
-    else for (const g of groupesS) {
-      const r = proche({ cx: 0, cy: g.y });
-      if (r) r.s = statutDe(g.t) === "a" || r.s !== "a" ? statutDe(g.t) : r.s;
-      else if (g.y > hautTable) rangs.push({ no: "", y: g.y, x: 0, s: statutDe(g.t) }); // numéro illisible : la ligne compte quand même
+    const morceaux = obs.filter((o) => dansTable(o) && /annul|retir|retrait|\bemis\b|\bdemande\b/.test(normIA(o.t)) && !/\d{13,16}/.test(o.t.replace(/\s/g, ""))).sort((a, b) => a.cy - b.cy);
+    const statuts = [];
+    for (const o of morceaux) {
+      const g = statuts[statuts.length - 1], suite = g && /^d['’e]/i.test(o.t) && /demande\s*$/i.test(g.t);
+      if (g && Math.abs(o.cx - g.cx) < 0.15 && (o.cy - g.y < pas * 0.45 || (suite && o.cy - g.y < pas))) g.t += " " + o.t; else statuts.push({ y: o.cy, cx: o.cx, t: o.t });
     }
-    rangs.sort((a, b) => a.y - b.y);
-    for (const o of obs) {
-      if (horsListe(o)) continue;
-      const r = proche(o); if (!r) continue;
-      const d = o.t.match(/(20\d\d)-(\d\d)-(\d\d)/); if (d && !r.d && dateValide(+d[1], +d[2], +d[3])) r.d = `${d[1]}-${d[2]}-${d[3]}`;
-      const c = o.t.match(RE_CODE_INF);
-      if (c && !r.art) { r.art = c[1].replace(",", "."); r.cod = c[2]; r.vu = true; }
-      else if (!r.cod) { const k = o.t.match(RE_CODIF_SEULE); if (k) { r.cod = k[1]; r.codX = o.x; r.vu = true; } }
+    const dates = obs.filter((o) => dansTable(o) && /(20\d\d)-(\d\d)-(\d\d)/.test(o.t)).map((o) => ({ y: o.cy, m: o.t.match(/(20\d\d)-(\d\d)-(\d\d)/) }));
+    const codes = obs.filter((o) => dansTable(o) && RE_CODE_INF.test(o.t)).map((o) => ({ y: o.cy, m: o.t.match(RE_CODE_INF) }));
+    // Liste de référence : la colonne la plus complète (un numéro illisible n'efface pas la rangée)
+    const lignesRow = /annul|retir|retrait|\bemis\b|\bdemande\b/.test(normIA(numeros.map((n) => n.o.t).join(" ")));
+    const ref = lignesRow ? null : [statuts, dates, codes].filter((c) => c.length > rangs.length).sort((a, b) => b.length - a.length)[0];
+    if (ref) {
+      const lesNumeros = rangs; rangs = [...ref].sort((a, b) => a.y - b.y).map((it) => ({ no: "", y: it.y }));
+      const e2 = []; for (let i = 1; i < rangs.length; i++) e2.push(rangs[i].y - rangs[i - 1].y); e2.sort((a, b) => a - b); if (e2.length) pas = e2[Math.floor(e2.length / 2)];
+      // numéros : colonne voisine des statuts, donc rattachés à la rangée la plus proche en hauteur
+      for (const it of lesNumeros) { let m = null, d = Infinity; for (const r of rangs) { const e = Math.abs(r.y - it.y); if (e < d && !r.no) { d = e; m = r; } } if (m && d < pas * 0.6) m.no = it.no; }
     }
-    // Codes non rattachés (photo très inclinée) : s'il y en a autant que de rangées, on les apparie dans l'ordre
-    if (rangs.some((r) => !r.vu)) {
-      const codes = obs.filter((o) => yc(o) > hautTable && RE_CODE_INF.test(o.t)).sort((a, b) => yc(a) - yc(b));
-      if (codes.length === rangs.length) codes.forEach((o, i) => { const c = o.t.match(RE_CODE_INF); rangs[i].art = c[1].replace(",", "."); rangs[i].cod = c[2]; });
+    // statut écrit dans la même case que le numéro (lecture d'une rangée entière)
+    if (lignesRow) { for (const r of rangs) if (r.o && /annul|retir|retrait|\bemis\b|\bdemande\b/.test(normIA(r.o.t))) r.s = statutDe(r.o.t); }
+    else apparier(statuts, (r, it) => { r.s = statutDe(it.t) === "a" || r.s !== "a" ? statutDe(it.t) : r.s; });
+    // dates d'infraction
+    apparier(dates, (r, it) => { if (dateValide(+it.m[1], +it.m[2], +it.m[3])) r.d = `${it.m[1]}-${it.m[2]}-${it.m[3]}`; });
+    // codes d'infraction : « 35 52COVR » d'un bloc, sinon codification et article lus à part
+    if (codes.length) apparier(codes, (r, it) => { r.art = it.m[1].replace(",", "."); r.cod = it.m[2]; });
+    else {
+      const codifs = obs.filter((o) => dansTable(o) && RE_CODIF_SEULE.test(o.t)).map((o) => ({ y: o.cy, x: o.x, m: o.t.match(RE_CODIF_SEULE) }));
+      apparier(codifs, (r, it) => { r.cod = it.m[1]; r.codX = it.x; });
+      const xc = codifs.length ? codifs.reduce((a, c) => a + c.x, 0) / codifs.length : null;
+      if (xc != null) apparier(obs.filter((o) => dansTable(o) && /^\d{1,3}([.,]\d{1,2})?$/.test(o.t) && o.x < xc && xc - o.x < 0.1).map((o) => ({ y: o.cy, t: o.t })), (r, it) => { r.art = it.t.replace(",", "."); });
     }
-    // article lu à part de la codification (« 35 » puis « 52COVR ») : le nombre juste à gauche sur la même rangée
-    for (const r of rangs) if (r.cod && !r.art) {
-      const k = obs.filter((o) => /^\d{1,3}([.,]\d{1,2})?$/.test(o.t) && proche(o) === r && o.x < r.codX && r.codX - o.x < 0.08).sort((a, b) => b.x - a.x)[0];
-      if (k) r.art = k.t.replace(",", ".");
-    }
-    const garde = rangs.filter((r) => r.y < pied);
-    const freq = {}; for (const r of garde) if (r.d) freq[r.d] = (freq[r.d] || 0) + 1;
+    // pied de liste : « Émis : 9 » et « Annulé / Retiré : 1 » (lus d'un bloc ou en morceaux)
+    const tout = [...obs].sort((a, b) => (Math.abs(a.cy - b.cy) < 0.006 ? a.x - b.x : a.cy - b.cy)).map((o) => o.t).join(" ");
+    const te = normIA(tout).match(/\bemis\s*:\s*(\d{1,4})\b/), ta = normIA(tout).match(/retire\s*:\s*(\d{1,4})\b/);
+    const freq = {}; for (const r of rangs) if (r.d) freq[r.d] = (freq[r.d] || 0) + 1;
     const jourCommun = Object.keys(freq).sort((a, b) => freq[b] - freq[a])[0] || aujourdhuiISO();
-    // Diagnostic masqué (pour corriger la lecture sans voir de renseignement personnel) : seuls les statuts, codes,
-    // dates, en-têtes et les 4 derniers chiffres des numéros restent lisibles
+    // Diagnostic masqué : seuls statuts, codes, dates, en-têtes et 4 derniers chiffres des numéros restent lisibles
     const masquer = (t) => {
-      if (/^\s*\d{13,16}\s*$/.test(t.replace(/\s/g, ""))) return "•".repeat(6) + t.replace(/\s/g, "").slice(-4);
-      if (estStatut({ t }) || RE_CODE_INF.test(t) || RE_CODIF_SEULE.test(t) || /^[\d\s:.,-]+$/.test(t) || /num[ée]ro|statut|code d|date d|finalis|[ée]mis\s*:|retir[ée]\s*:/i.test(t)) return t;
+      if (/^\d{13,16}$/.test(t.replace(/\s/g, ""))) return "•".repeat(6) + t.replace(/\s/g, "").slice(-4);
+      if (/annul|retir|retrait|\bemis\b|\bdemande\b/.test(normIA(t)) || RE_CODE_INF.test(t) || RE_CODIF_SEULE.test(t) || /^[\d\s:.,-]+$/.test(t) || RE_TETE.test(t) || /finalis/i.test(t)) return t;
       return t.replace(/[A-Za-zÀ-ÿ0-9]/g, "•");
     };
-    const diag = [...obs].sort((a, b) => yc(a) - yc(b) || a.x - b.x).map((o) => `${yc(o).toFixed(3)} · ${o.cx.toFixed(2)} · ${masquer(o.t)}`);
-    return { diag, pente: +pente.toFixed(3), rangees: garde.map((r) => ({ no: r.no, s: r.s || "e", d: r.d || jourCommun, art: r.art || "", cod: r.cod || "" })), totaux: te || ta ? { e: te ? +te[1] : null, a: ta ? +ta[1] : null } : null };
+    const diag = [...obs].sort((a, b) => a.cy - b.cy || a.x - b.x).map((o) => `${o.cy.toFixed(3)} · ${o.cx.toFixed(2)} · ${masquer(o.t)}`);
+    return { diag, pente: `${statuts.length} statuts, ${dates.length} dates, ${codes.length} codes pour ${rangs.length} rangées`,
+      rangees: rangs.map((r) => ({ no: r.no, s: r.s || "e", d: r.d || jourCommun, art: r.art || "", cod: r.cod || "" })),
+      totaux: te || ta ? { e: te ? +te[1] : null, a: ta ? +ta[1] : null } : null };
   }
   function initStatsCsr() {
     if (!sc.mois) sc.mois = aujourdhuiISO().slice(0, 7);
@@ -8361,7 +8365,7 @@ Format :
           <button type="button" class="sc-retirer" data-sc-retirer="${i}" aria-label="Retirer cette ligne">✕</button></li>`).join("")}</ul>
         <button type="button" class="lien" id="sc-ajouter-ligne">+ Ajouter un constat manquant</button>
         <p class="aide">Touchez un statut pour le changer. ✕ retire une ligne mal lue. « n° ? » : numéro illisible, la ligne compte quand même.</p>
-        <details class="sc-diag"><summary>Ce que l'iPhone a lu (noms et plaques masqués)</summary><p class="aide">Inclinaison ${r.pente} · ${(r.diag || []).length} morceaux de texte. Envoyez une capture de cette liste si la lecture est mauvaise.</p><pre>${esc((r.diag || []).join("\n"))}</pre></details>
+        <details class="sc-diag"><summary>Ce que l'iPhone a lu (noms et plaques masqués)</summary><p class="aide">${r.pente} · ${(r.diag || []).length} morceaux de texte. Envoyez une capture de cette liste si la lecture est mauvaise.</p><pre>${esc((r.diag || []).join("\n"))}</pre></details>
         <div class="sc-attente-actions"><button type="button" class="btn-principal" id="sc-enregistrer">Enregistrer</button><button type="button" class="btn-secondaire" id="sc-abandon">Annuler</button></div>`;
     res.hidden = false;
   }
