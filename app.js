@@ -434,7 +434,7 @@
           corps_police: champs.corps.value,
           unite: uniteChoisie(),
           consentement_version: VERSION_POLITIQUE,
-          partage_poste: $("#dm-partage").checked,
+          partage_poste: false, // partage de l'horaire avec des collègues retiré le 10 décembre 2026
           ...(codeInvitation() ? { invitation: codeInvitation() } : {}),
         },
       },
@@ -2724,7 +2724,7 @@ Question : ${question}
     corps: { t: "Qui couvre ?", s: "SQ, municipal ou autochtone", i: '<path d="M12 3 4 6v6c0 4.5 3.4 7.8 8 9 4.6-1.2 8-4.5 8-9V6z"/>' },
     horaire: { t: "Mon horaire", s: "Quarts et partages", i: '<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/>' },
     heures: { t: "Mes heures", s: "Heures travaillées, mois et année", i: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
-    partage: { t: "Partage et collègues", s: "Partager mon horaire, échanges de quarts", i: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 3-6 6.5-6s6.5 2.4 6.5 6M17 4.5a3.5 3.5 0 0 1 0 7M19 14c1.7.7 3 2.3 3 5"/>' },
+    partage: { t: "Échanges de quarts", s: "Offrir un quart ou prendre celui d'un collègue", i: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 3-6 6.5-6s6.5 2.4 6.5 6M17 4.5a3.5 3.5 0 0 1 0 7M19 14c1.7.7 3 2.3 3 5"/>' },
     posteh: { t: "Horaire du poste", s: "Les quarts de mes collègues", i: '<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M7 14h3M14 14h3M7 17h3"/>', poste: true },
     tsposte: { t: "TS du poste", s: "Temps supplémentaire offert", i: '<path d="M12 3v3M12 13l3-3M5 13a7 7 0 1 0 14 0 7 7 0 0 0-14 0z"/>', poste: true },
     betaposte: { t: "Poste (bêta)", s: "Lecture de l'horaire du poste, PDF", i: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', admin: true },
@@ -3100,7 +3100,12 @@ Question : ${question}
   }
 
   /* Partage de l'horaire */
+  // Partage de l'horaire avec des collègues : retiré le 10 décembre 2026 (personne ne l'utilisait)
   async function chargerPartages() {
+    hr.partages = []; hr.poste = []; hr.quiVisible = false;
+    $("#hr-qui-bloc").hidden = true;
+  }
+  async function chargerPartagesRetire() {
     const [{ data, error }, poste] = await Promise.all([sb.rpc("mes_partages_v2"), sb.rpc("collegues_poste")]);
     if (error) return;
     hr.partages = data || [];
@@ -3240,9 +3245,8 @@ Question : ${question}
     const o = hr.onglet;
     if (o === "calendrier") { $("#hr-partage").hidden = true; $("#hr-echanges").hidden = true; if (!hr.qui) $("#hr-qui-bloc").hidden = true; }
     if (o === "partage") {
-      $("#hr-principal").hidden = true; $("#hr-titre").textContent = "Partage et collègues";
-      $("#hr-partage").hidden = false; $("#hr-partage").open = true;
-      if (!$("#hr-echanges").dataset.vu) { $("#hr-echanges").hidden = false; }
+      $("#hr-principal").hidden = true; $("#hr-titre").textContent = "Échanges de quarts";
+      $("#hr-echanges").hidden = false; $("#hr-echanges").open = true;
     }
   }
   function rendreHoraireBase() {
