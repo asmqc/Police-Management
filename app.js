@@ -8182,11 +8182,20 @@ Format :
   const lireStats = () => { try { const d = JSON.parse(localStorage.getItem(cleStats()) || "null"); return d && d.v === 1 ? d : { v: 1, constats: {}, ajust: {} }; } catch { return { v: 1, constats: {}, ajust: {} }; } };
   const ecrireStats = (d) => { try { localStorage.setItem(cleStats(), JSON.stringify(d)); return true; } catch { toast("Enregistrement impossible sur cet appareil."); return false; } };
   async function empreinte(t) { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pm-stats|" + t)); return [...new Uint8Array(h)].slice(0, 10).map((b) => b.toString(16).padStart(2, "0")).join(""); }
+  // « 35 52COVR », « 326.1 14COVR » (lu parfois « 52C0VR », « 52 COVR ») : article, puis codification
+  const RE_CODE_INF = /(?:^|\s)(\d{1,3}(?:[.,]\d{1,2})?)\s+(\d{1,3})\s?[CG][O0Q][A-Z0]{0,4}\b/i;
+  const RE_CODIF_SEULE = /^(\d{1,3})\s?[CG][O0Q][A-Z0]{0,4}$/i;
   function analyserStatsCsr(lignes) {
     const obs = (lignes || []).filter((l) => l && l.t && l.t.trim()).map((l) => ({ t: l.t.trim(), cx: l.x + (l.w || 0) / 2, cy: l.y + (l.h || 0) / 2, x: l.x, h: l.h || 0.01 }));
     // inclinaison de la photo : en-têtes « Numéro de constat » et « Date d'infraction » sur une même rangée
-    const tN = obs.find((o) => /num[ée]ro de constat|num[ée]ro/i.test(o.t)), tD = obs.find((o) => /date d.?infraction/i.test(o.t));
-    const pente = tN && tD && Math.abs(tD.cx - tN.cx) > 0.2 ? (tD.cy - tN.cy) / (tD.cx - tN.cx) : 0;
+    // inclinaison : droite qui passe par les en-têtes de colonnes trouvés (numéro, statut, code, nom, immatriculation, date…)
+    const tN = obs.find((o) => /num[ée]ro de constat|num[ée]ro/i.test(o.t));
+    const tetes = obs.filter((o) => /num[ée]ro de constat|statut du (constat|rapport)|code d.?infraction|nom du d[ée]fendeur|immatriculation|compagnie|date d.?infraction|unit[ée] lieu/i.test(o.t));
+    let pente = 0;
+    if (tetes.length >= 2 && Math.max(...tetes.map((o) => o.cx)) - Math.min(...tetes.map((o) => o.cx)) > 0.2) {
+      const mx = tetes.reduce((a, o) => a + o.cx, 0) / tetes.length, my = tetes.reduce((a, o) => a + o.cy, 0) / tetes.length;
+      pente = tetes.reduce((a, o) => a + (o.cx - mx) * (o.cy - my), 0) / (tetes.reduce((a, o) => a + (o.cx - mx) ** 2, 0) || 1);
+    }
     const yc = (o) => o.cy - pente * o.cx;
     const hautTable = tN ? yc(tN) : -1;
     // une rangée par numéro de constat (13 à 16 chiffres)
@@ -8207,9 +8216,14 @@ Format :
       // « Demande d'annulation », « Annulé », « Demande de retrait », « Retiré » : tous comptés comme annulés ou retirés
       if (/annul|retir|retrait/.test(n)) r.s = "a"; else if (/\bemis\b/.test(n) && !r.s) r.s = "e";
       const d = o.t.match(/(20\d\d)-(\d\d)-(\d\d)/); if (d && !r.d && dateValide(+d[1], +d[2], +d[3])) r.d = `${d[1]}-${d[2]}-${d[3]}`;
-      const c = o.t.match(/(?:^|\s)(\d{1,3}(?:[.,]\d{1,2})?)\s+(\d{1,3})\s?CO[A-Z]{0,4}\b/i);
-      if (c && !r.art) { r.art = c[1].replace(",", "."); r.cod = c[2]; }
-      else if (!r.cod) { const k = o.t.match(/^(\d{1,3})\s?CO[A-Z]{0,4}$/i); if (k) { r.cod = k[1]; r.codX = o.x; } }
+      const c = o.t.match(RE_CODE_INF);
+      if (c && !r.art) { r.art = c[1].replace(",", "."); r.cod = c[2]; r.vu = true; }
+      else if (!r.cod) { const k = o.t.match(RE_CODIF_SEULE); if (k) { r.cod = k[1]; r.codX = o.x; r.vu = true; } }
+    }
+    // Codes non rattachés (photo très inclinée) : s'il y en a autant que de rangées, on les apparie dans l'ordre
+    if (rangs.some((r) => !r.vu)) {
+      const codes = obs.filter((o) => yc(o) > hautTable && RE_CODE_INF.test(o.t)).sort((a, b) => yc(a) - yc(b));
+      if (codes.length === rangs.length) codes.forEach((o, i) => { const c = o.t.match(RE_CODE_INF); rangs[i].art = c[1].replace(",", "."); rangs[i].cod = c[2]; });
     }
     // article lu à part de la codification (« 35 » puis « 52COVR ») : le nombre juste à gauche sur la même rangée
     for (const r of rangs) if (r.cod && !r.art) {
@@ -8314,6 +8328,7 @@ Format :
       res.className = "sc-resultat" + (ecart ? " sc-ecart" : "");
       res.innerHTML = `<b>${r.rangees.length} constat${r.rangees.length > 1 ? "s" : ""} lu${r.rangees.length > 1 ? "s" : ""} : ${e1} émis, ${a1} annulé${a1 > 1 ? "s" : ""} ou retiré${a1 > 1 ? "s" : ""}</b>`
         + `<br>${nouveaux} nouveau${nouveaux > 1 ? "x" : ""}${changes ? `, ${changes} mis à jour` : ""}, ${r.rangees.length - nouveaux - changes} déjà compté${r.rangees.length - nouveaux - changes > 1 ? "s" : ""}${jours.length ? ` · ${jours.map((x) => new Date(x + "T12:00").toLocaleDateString("fr-CA", { day: "numeric", month: "long" })).join(", ")}` : ""}.`
+        + (() => { const a = {}; for (const x of r.rangees) if (x.art) a[x.art] = (a[x.art] || 0) + 1; const l = Object.entries(a).sort((u, v) => v[1] - u[1]); return l.length ? `<br>Articles : ${l.map(([k, n]) => `art. ${esc(k)} × ${n}`).join(", ")}${r.rangees.some((x) => !x.art) ? ` (${r.rangees.filter((x) => !x.art).length} non lu${r.rangees.filter((x) => !x.art).length > 1 ? "s" : ""})` : ""}.` : "<br>Articles non lus : reprenez la photo bien en face."; })()
         + (ecart ? `<br>L'écran indique ${r.totaux.e ?? "?"} émis et ${r.totaux.a ?? "?"} annulé(s) ou retiré(s) : des lignes ont été mal lues. Reprenez la photo, ou corrigez le jour avec + et −.` : "");
       res.hidden = false;
       etatP.textContent = "La photo a été lue sur l'appareil, puis oubliée : aucun nom, plaque ni numéro n'est gardé.";
