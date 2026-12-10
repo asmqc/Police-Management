@@ -3646,7 +3646,7 @@ html[data-theme="dark"] .hp-hcase, html[data-style="nuit"] .hp-hcase { color: #f
 .hp-tsoff .hp-ts { background: #ffe4de; border: 2px dashed #c43424; color: #b02a1c; font-weight: 800; border-radius: 8px; padding: 3px 7px; }
 .hp-tsoff .hp-ts::before { content: "TS"; background: #c43424; color: #fff; font-size: .62rem; border-radius: 4px; padding: 0 4px; margin-right: 5px; }
 /* Partage de l'horaire avec des collègues : retiré le 10 décembre 2026 */
-#hr-partage, #hr-qui-bloc { display: none !important; }
+#hr-partage, #hr-qui-bloc, #hr-echanges { display: none !important; } /* échanges de quarts retirés aussi */
 /* Nouvelle barre du bas (administrateur, à l'essai) : Accueil · Horaire · Carte · Lois · ⋯ */
 body:not(.nav2) .nav2-seul { display: none !important; }
 body.nav2 .nav1-seul { display: none !important; }

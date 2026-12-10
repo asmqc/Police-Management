@@ -2215,7 +2215,7 @@ Question : ${question}
     } else {
       const abo = await abonnementActuel().catch(() => null);
       actif = !!abo && Notification.permission === "granted";
-      etatTxt = actif ? "Activées sur cet appareil." : "Rappels de quart, annonces, échanges de quarts et réponses au forum, même app fermée.";
+      etatTxt = actif ? "Activées sur cet appareil." : "Rappels de quart, annonces et réponses au forum, même app fermée.";
       libelle = actif ? "Désactiver" : "Activer";
     }
     blocs.forEach((b) => {
@@ -3556,7 +3556,7 @@ Question : ${question}
   function rendreAgenda(iso) {
     const lecture = !!hr.vue, qq = quartDu(iso), occs = occDuJour(iso);
     const travail = !!heuresJour(qq.code, iso);
-    const peutOffrir = !lecture && hr.cible !== "conjoint" && ["J", "S", "N", "X"].includes(qq.code) && iso >= aujourdhuiISO();
+    const peutOffrir = ECHANGES_OFFERTS && !lecture && hr.cible !== "conjoint" && ["J", "S", "N", "X"].includes(qq.code) && iso >= aujourdhuiISO();
     $("#cal-agenda").innerHTML = `
       <h4>${esc(new Date(iso + "T12:00").toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" }))}</h4>
       ${rotationVisible() && qq.code && !(qq.code === "C" && !qq.note && !qq.tsps.length) ? `<button type="button" class="ag-quart" data-quart="${iso}">
@@ -5056,7 +5056,10 @@ Question : ${question}
 
   /* ---------------- Échanges de quarts au poste ---------------- */
   let echanges = [];
+  // Échanges de quarts : retirés le 10 décembre 2026
+  const ECHANGES_OFFERTS = false;
   async function chargerEchanges() {
+    if (!ECHANGES_OFFERTS) { echanges = []; return; }
     if (hr.vue || !etat.profil) return;
     const { data, error } = await sb.rpc("liste_echanges");
     if (error) return;
@@ -5091,6 +5094,7 @@ Question : ${question}
   }
   let offreJour = null;
   function ouvrirOffre(isoChoisi) {
+    if (!ECHANGES_OFFERTS) return;
     if (!etat.profil.unite) return toast("Indiquez votre unité ou votre poste dans Mon compte pour offrir un quart");
     const auj = aujourdhuiISO(), deja = new Set(echanges.filter((e) => e.offreur === etat.profil.id && e.statut !== "annule").map((e) => e.jour));
     const choix = Array.from({ length: 14 }, (_, i) => ajoutJours(auj, i))
@@ -6783,7 +6787,7 @@ Format :
     $("#hr-dispo-actif").checked = !!(ex.dispo && +ex.dispo.h > 0);
     $("#hr-dispo-type").value = (ex.dispo && ex.dispo.type) || "domicile"; $("#hr-dispo-h").value = ex.dispo ? ex.dispo.h : "";
     $("#hr-jour-retirer").hidden = !q.exception;
-    $("#hr-jour-offrir").hidden = lecture || hr.cible === "conjoint" || !["J", "S", "N", "X"].includes(q.code) || iso < aujourdhuiISO();
+    $("#hr-jour-offrir").hidden = !ECHANGES_OFFERTS || lecture || hr.cible === "conjoint" || !["J", "S", "N", "X"].includes(q.code) || iso < aujourdhuiISO();
     $("#hr-fiche-jour").dataset.onglet = "tout"; // une seule page (plus d'onglets Quart / Temps supp.)
     hr.tsAvance = ($("#hr-tsp-actif").checked && $("#hr-tspa-actif").checked) || $("#hr-dispo-actif").checked;
     hr.tsSimpleOuvert = false; syncTsSimple();
@@ -10192,7 +10196,7 @@ Format :
       { sel: '.nav [data-vue="fonctions"]', titre: "Fonctionnalités et recherche", texte: "Tous les outils sont ici, avec la recherche : un article de loi, une municipalité ou une section de l'app en quelques lettres." },
       { sel: "#ac-echeances", titre: "À ne pas oublier", texte: "Les dates limites du contrat de travail et les congés à planifier avant de les perdre." },
       { sel: "#ac-p-infos", titre: "L'essentiel du jour", texte: "L'Accueil montre vos annonces, vos échéances et ce qui vous attend aujourd'hui. Tous les outils sont dans l'onglet « Fonctionnalités »." },
-      { sel: ".nav [data-vue='horaire']", titre: "Horaire", texte: "Votre calendrier, vos échanges de quarts, les partages et vos heures du mois et de l'année." },
+      { sel: ".nav [data-vue='horaire']", titre: "Horaire", texte: "Votre calendrier de travail : quarts, exceptions et événements." },
       { sel: ".nav [data-vue='paie']", titre: "Paie", texte: "Votre paie, vos banques, le temps supplémentaire, le compte de dépenses, la retraite et le contrat de travail." },
       { sel: ".nav [data-vue='csr']", titre: "Terrain", texte: "Les lois, les vitesses, la carte (« Où suis-je ? », bornes, qui couvre le territoire) et la météo avec Québec 511." },
       { sel: ".nav [data-vue='fonctions']", titre: "Fonctionnalités", texte: "Tous les outils au même endroit : lois, vitesses, carte, paie, forum, idées… avec la recherche." },
