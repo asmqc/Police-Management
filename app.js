@@ -2725,7 +2725,7 @@ Question : ${question}
     corps: { t: "Qui couvre ?", s: "SQ, municipal ou autochtone", i: '<path d="M12 3 4 6v6c0 4.5 3.4 7.8 8 9 4.6-1.2 8-4.5 8-9V6z"/>' },
     horaire: { t: "Mon horaire", s: "Quarts et partages", i: '<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/>' },
     heures: { t: "Mes heures", s: "Heures travaillées, mois et année", i: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
-    groupes: { t: "Calendriers de groupe", s: "Rotations de plusieurs policiers et rendez-vous en commun", i: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="8" cy="15" r="1.4"/><circle cx="12" cy="15" r="1.4"/><circle cx="16" cy="15" r="1.4"/>' },
+    groupes: { admin: true, t: "Calendriers de groupe", s: "Rotations de plusieurs policiers et rendez-vous en commun", i: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="8" cy="15" r="1.4"/><circle cx="12" cy="15" r="1.4"/><circle cx="16" cy="15" r="1.4"/>' },
     commun: { t: "Calendrier commun", s: "Voir l'horaire d'un autre policier qui a l'app", i: '<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/><circle cx="9" cy="15.5" r="1.6"/><circle cx="15" cy="15.5" r="1.6"/>' },
     partage: { t: "Échanges de quarts", s: "Offrir un quart ou prendre celui d'un collègue", i: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 3-6 6.5-6s6.5 2.4 6.5 6M17 4.5a3.5 3.5 0 0 1 0 7M19 14c1.7.7 3 2.3 3 5"/>' },
     posteh: { t: "Horaire du poste", s: "Les quarts de mes collègues", i: '<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M7 14h3M14 14h3M7 17h3"/>', poste: true },
@@ -3119,6 +3119,7 @@ Question : ${question}
   async function initGroupes() {
     if (cg.ouvert) return ouvrirGroupe(cg.ouvert, true);
     $("#cg-liste-vue").hidden = false; $("#cg-cal-vue").hidden = true;
+    $("#cg-creer").hidden = !estAdmin(); // à l'essai : seul l'administrateur crée; les invités peuvent rejoindre
     const { data, error } = await sb.rpc("cg_liste");
     if (error) return toast(traduireErreur(error));
     cg.liste = data || [];
