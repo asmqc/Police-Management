@@ -1570,6 +1570,7 @@ Question : ${question}
     if (nom === "meteo") initMeteo();
     if (nom === "apropos") rendreAPropos();
     if (nom === "comparatif") rendreComparatif();
+    if (nom === "groupes") initGroupes();
     if (nom === "fonctions") rendreFonctions();
     if (nom === "entreprises") rendreEntreprises();
     visiteDeVue(nom);
@@ -1609,7 +1610,7 @@ Question : ${question}
         pontNatif.postMessage({
           vue: etat.vue || "accueil",
           onglet: (() => { try { return ongletCourant(); } catch { return etat.vue || "accueil"; } })(),
-          titre: (() => { try { const o = ongletCourant(); return o === "paie" ? (etat.vue === "convention" ? "Contrat de travail" : "Ma paie") : o === "fonctions" ? (etat.vue === "fonctions" ? "Fonctionnalités" : etat.vue === "idees" ? "Idées" : etat.vue === "forum" ? "Forum" : etat.vue === "feuille" ? "Feuille de poste" : null) : null; } catch { return null; } })(),
+          titre: (() => { try { const o = ongletCourant(); return o === "paie" ? (etat.vue === "convention" ? "Contrat de travail" : "Ma paie") : o === "fonctions" ? (etat.vue === "fonctions" ? "Fonctionnalités" : etat.vue === "groupes" ? "Calendriers de groupe" : etat.vue === "idees" ? "Idées" : etat.vue === "forum" ? "Forum" : etat.vue === "feuille" ? "Feuille de poste" : null) : null; } catch { return null; } })(),
           connecte: !$("#ecran-app").hidden,
           modal: !!document.querySelector(".voile:not([hidden]), .avert:not([hidden])"),
           plein: document.body.classList.contains("carte-plein"),
@@ -1712,7 +1713,7 @@ Question : ${question}
     }
     if (appIOSAncienne && ["carte", "corps", "meteo"].includes(v)) return "carte";
     if ((v === "horaire" && hr.onglet === "stats" && contexteStats() === "paie") || v === "convention") return "paie";
-    if (["forum", "feuille", "messages", "idees", "entreprises", "soutien", "reglages", "compte", "apropos", "comparatif", "constats", "statscsr"].includes(v)) return "fonctions"; // l'onglet Poste est remplacé par Fonctionnalités
+    if (["forum", "feuille", "messages", "idees", "entreprises", "soutien", "reglages", "compte", "apropos", "comparatif", "constats", "statscsr", "groupes"].includes(v)) return "fonctions"; // l'onglet Poste est remplacé par Fonctionnalités
     if (v === "horaire" && (hr.onglet === "poste" || hr.onglet === "ts")) return "horaire";
     if (["csr", "carte", "corps", "meteo"].includes(v)) return "csr";
     return v;
@@ -2724,6 +2725,7 @@ Question : ${question}
     corps: { t: "Qui couvre ?", s: "SQ, municipal ou autochtone", i: '<path d="M12 3 4 6v6c0 4.5 3.4 7.8 8 9 4.6-1.2 8-4.5 8-9V6z"/>' },
     horaire: { t: "Mon horaire", s: "Quarts et partages", i: '<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/>' },
     heures: { t: "Mes heures", s: "Heures travaillées, mois et année", i: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
+    groupes: { t: "Calendriers de groupe", s: "Rotations de plusieurs policiers et rendez-vous en commun", i: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="8" cy="15" r="1.4"/><circle cx="12" cy="15" r="1.4"/><circle cx="16" cy="15" r="1.4"/>' },
     commun: { t: "Calendrier commun", s: "Voir l'horaire d'un autre policier qui a l'app", i: '<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/><circle cx="9" cy="15.5" r="1.6"/><circle cx="15" cy="15.5" r="1.6"/>' },
     partage: { t: "Échanges de quarts", s: "Offrir un quart ou prendre celui d'un collègue", i: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 3-6 6.5-6s6.5 2.4 6.5 6M17 4.5a3.5 3.5 0 0 1 0 7M19 14c1.7.7 3 2.3 3 5"/>' },
     posteh: { t: "Horaire du poste", s: "Les quarts de mes collègues", i: '<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M7 14h3M14 14h3M7 17h3"/>', poste: true },
@@ -2749,13 +2751,13 @@ Question : ${question}
   const GROUPES_FONCTIONS = [
     ["Pour moi", ["entreprises", "soutien"]],
     ["Terrain", ["csr", "constats", "statscsr", "vitesse", "position", "carte", "corps", "meteo"]],
-    ["Horaire et paie", ["horaire", "paie", "ts", "depenses", "convention", "comparatif"]],
+    ["Horaire et paie", ["horaire", "groupes", "paie", "ts", "depenses", "convention", "comparatif"]],
     ["Mon poste", ["feuille", "forum", "idees"]],
     ["Mon compte et réglages", ["reglages", "compte", "apropos"]],
   ];
   // Nouvelle barre (administrateur) : ce qui n'est plus dans la barre du bas est ici
   const GROUPES_FONCTIONS_NAV2 = [
-    ["Horaire", ["commun", "heures", "posteh", "tsposte", "betaposte"]],
+    ["Horaire", ["groupes", "commun", "heures", "posteh", "tsposte", "betaposte"]],
     ["Paie", ["paie", "ts", "depenses", "convention", "comparatif"]],
     ["Terrain", ["vitesse", "meteo", "corps", "position", "constats", "statscsr"]],
     ["Mon poste", ["feuille", "forum", "idees"]],
@@ -3107,6 +3109,182 @@ Question : ${question}
     hr.partages = []; hr.poste = [];
     chargerCommuns();
   }
+  /* ---------------- Calendriers de groupe : rotations de plusieurs policiers + rendez-vous partagés ---------------- */
+  const CG_COULEURS = ["#5B8CFF", "#FF5C8A", "#2FD6A3", "#FFB020", "#A66BFF", "#20C6F0", "#FF7A45", "#9BE15D", "#F25CD3", "#FFD84D"];
+  const CG_TYPES = { J: ["#FFB020", "Jour"], S: ["#4C8DFF", "Soir"], N: ["#8B6CFF", "Nuit"], X: ["#FF4D5E", "Temps supp."], V: ["#2FD6A3", "Vacances"], C: ["#7C8AA5", "Congé"], F: ["#20C6F0", "Formation"], T: ["#FF7A45", "Cour"], H: ["#F25CD3", "Férié"], B: ["#7C8AA5", "Banque"], D: ["#7C8AA5", "Congé D"] };
+  const CG_LIBRE = new Set(["C", "V", "H", "B", "D", ""]);
+  const cg = { liste: [], ouvert: null, data: null, mois: null, caches: new Set(), jour: null, rdvEdite: null, rdvCouleur: 0 };
+  const initCg = (n) => (n || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
+  const hCourt = (h) => (h ? hMin(h) : "");
+  async function initGroupes() {
+    if (cg.ouvert) return ouvrirGroupe(cg.ouvert, true);
+    $("#cg-liste-vue").hidden = false; $("#cg-cal-vue").hidden = true;
+    const { data, error } = await sb.rpc("cg_liste");
+    if (error) return toast(traduireErreur(error));
+    cg.liste = data || [];
+    const inv = cg.liste.filter((x) => x.statut === "invite"), mes = cg.liste.filter((x) => x.statut === "membre");
+    $("#cg-invitations").innerHTML = inv.map((x) => `<div class="cg-invit"><div><b>${esc(x.nom)}</b><small>${esc(x.invite_par || "Un policier")} vous invite · ${x.membres} membre${x.membres > 1 ? "s" : ""}</small></div>
+      <span class="fc-ligne"><button type="button" class="cg-btn-neon petit" data-cg-oui="${x.id}">Rejoindre</button><button type="button" class="btn-secondaire petit" data-cg-non="${x.id}">Refuser</button></span></div>`).join("");
+    $("#cg-liste").innerHTML = mes.length ? mes.map((x, k) => `<button type="button" class="cg-carte" data-cg-ouvrir="${x.id}" style="--a:${CG_COULEURS[k % 10]}">
+        <span class="cg-carte-nom">${esc(x.nom)}</span>
+        <span class="cg-pile">${(x.noms || []).map((n, i) => `<i style="--c:${CG_COULEURS[i % 10]}">${esc(initCg(n))}</i>`).join("")}</span>
+        <small>${x.membres} membre${x.membres > 1 ? "s" : ""}${x.role === "proprio" ? " · créé par vous" : ""}</small><span class="cg-chev">›</span></button>`).join("")
+      : `<div class="cg-vide"><b>Aucun calendrier de groupe</b><small>Créez-en un, nommez-le, puis invitez vos collègues, votre conjoint·e policier ou votre relève.</small></div>`;
+  }
+  async function ouvrirGroupe(id, garder) {
+    cg.ouvert = id;
+    if (!garder || !cg.mois) cg.mois = aujourdhuiISO().slice(0, 7) + "-01";
+    $("#cg-liste-vue").hidden = true; $("#cg-cal-vue").hidden = false;
+    await chargerGroupe();
+  }
+  async function chargerGroupe() {
+    const d0 = isoPlus(cg.mois, -7), fin = isoPlus(isoPlus(cg.mois, 32).slice(0, 7) + "-01", 7);
+    const { data, error } = await sb.rpc("cg_detail", { p_cal: cg.ouvert, p_debut: d0, p_fin: fin });
+    if (error) { toast(traduireErreur(error)); cg.ouvert = null; return initGroupes(); }
+    cg.data = data;
+    rendreGroupe();
+  }
+  // ce que fait un membre ce jour-là : code, libellé, heures, TS
+  function journeeMembre(m, iso) {
+    const src = { config: m.horaire && m.horaire.config, exceptions: (m.horaire && m.horaire.exceptions) || {} };
+    if (!src.config) return { code: "", nom: "Rotation non configurée", h: null, tsps: [] };
+    const q = quartDu(iso, src), code = q.code || "";
+    const h = ["J", "S", "N", "X", "F", "T"].includes(code) ? heuresJour(code, iso, src) : null;
+    return { code, nom: (CG_TYPES[code] || [null, QUARTS[code] ? QUARTS[code].nom : code])[1], h, tsps: q.tsps || [] };
+  }
+  function rendreGroupe() {
+    const d = cg.data; if (!d) return;
+    const membres = d.membres.map((m, i) => ({ ...m, c: CG_COULEURS[(m.couleur ?? i) % 10] }));
+    cg.membres = membres;
+    const proprio = d.moi && d.moi.role === "proprio";
+    $("#cg-hero").innerHTML = `<button type="button" class="cg-retour" id="cg-retour" aria-label="Mes calendriers">‹</button>
+      <div class="cg-hero-txt"><small>Calendrier de groupe</small><h2 id="cg-nom">${esc(d.nom)}</h2></div>
+      <button type="button" class="cg-rond" id="cg-renommer" aria-label="Renommer">✎</button>
+      <span class="cg-pile grand">${membres.slice(0, 5).map((m) => `<i style="--c:${m.c}">${esc(initCg(m.nom))}</i>`).join("")}${membres.length > 5 ? `<i class="plus">+${membres.length - 5}</i>` : ""}</span>`;
+    // en service maintenant
+    const auj = aujourdhuiISO(), maint = new Date(), mins = maint.getHours() * 60 + maint.getMinutes();
+    const enService = membres.map((m) => ({ m, j: journeeMembre(m, auj) })).filter(({ j }) => {
+      if (!j.h) return false; const [a, b] = j.h.map((t) => +t.slice(0, 2) * 60 + +t.slice(3)); return b > a ? mins >= a && mins < b : mins >= a || mins < b;
+    });
+    $("#cg-maintenant").innerHTML = `<span class="cg-pouls"></span><span>${enService.length ? `<b>En service maintenant :</b> ${enService.map(({ m, j }) => `<i style="--c:${m.c}">${esc(m.nom.split(" ")[0])}</i> ${esc(j.nom.toLowerCase())}${j.h ? ` jusqu'à ${esc(hCourt(j.h[1]))}` : ""}`).join(" · ")}` : "<b>Personne n'est en service en ce moment.</b>"}</span>`;
+    $("#cg-legende").innerHTML = membres.map((m) => `<button type="button" class="cg-membre${cg.caches.has(m.id) ? " eteint" : ""}" data-cg-cacher="${m.id}" style="--c:${m.c}" aria-pressed="${!cg.caches.has(m.id)}"><i>${esc(initCg(m.nom))}</i>${esc(m.nom.split(" ")[0])}</button>`).join("")
+      + (d.invites.length ? `<span class="cg-attente">${d.invites.length} invitation${d.invites.length > 1 ? "s" : ""} en attente</span>` : "");
+    // grille du mois
+    const m0 = new Date(cg.mois + "T12:00");
+    $("#cg-mois").textContent = m0.toLocaleDateString("fr-CA", { month: "long", year: "numeric" }).replace(/^./, (c) => c.toUpperCase());
+    const premier = isoPlus(cg.mois, -((m0.getDay() + 6) % 7)), visibles = membres.filter((m) => !cg.caches.has(m.id));
+    let html = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"].map((j) => `<div class="cg-jsem">${j}</div>`).join("");
+    for (let k = 0; k < 42; k++) {
+      const iso = isoPlus(premier, k), dans = iso.slice(0, 7) === cg.mois.slice(0, 7);
+      if (k >= 35 && !dans) break;
+      const jours = visibles.map((m) => ({ m, j: journeeMembre(m, iso) }));
+      const tousLibres = jours.length > 1 && jours.every(({ j }) => CG_LIBRE.has(j.code) && !j.tsps.length) && jours.some(({ j }) => j.code);
+      const rdv = d.evenements.filter((e) => e.jour === iso);
+      html += `<button type="button" class="cg-case${dans ? "" : " hors"}${iso === auj ? " auj" : ""}${tousLibres ? " libres" : ""}" data-cg-jour="${iso}">
+        <span class="cg-num">${+iso.slice(8)}</span>${tousLibres ? `<span class="cg-libres">✦</span>` : ""}
+        <span class="cg-pastilles">${jours.map(({ m, j }) => { const t = CG_TYPES[j.code]; return `<i class="cg-q${CG_LIBRE.has(j.code) ? " off" : ""}" style="--c:${m.c};--t:${t ? t[0] : "#7C8AA5"}" title="${esc(m.nom)} : ${esc(j.nom)}">${esc(j.code || "·")}${j.tsps.length ? "<sup>+</sup>" : ""}</i>`; }).join("")}</span>
+        ${rdv.slice(0, 2).map((e) => `<span class="cg-ev" style="--e:${CG_COULEURS[e.couleur % 10]}">${e.debut ? `<b>${esc(hCourt(e.debut))}</b> ` : ""}${esc(e.titre)}</span>`).join("")}${rdv.length > 2 ? `<span class="cg-ev plus">+${rdv.length - 2}</span>` : ""}
+      </button>`;
+    }
+    $("#cg-grille").innerHTML = html;
+    $("#cg-types").innerHTML = ["J", "S", "N", "X", "V", "C"].map((c) => `<span><i style="--t:${CG_TYPES[c][0]}">${c}</i>${CG_TYPES[c][1]}</span>`).join("") + `<span><i class="libre">✦</i>Tout le monde libre</span>`;
+    $("#cg-membres-liste").innerHTML = membres.map((m) => `<li><span class="cg-pile"><i style="--c:${m.c}">${esc(initCg(m.nom))}</i></span><span><b>${esc([m.grade, m.nom].filter(Boolean).join(" "))}</b><small>${esc(m.corps || "")}${m.role === "proprio" ? " · a créé le calendrier" : ""}${m.id === d.moi.id ? " · vous" : ""}</small></span>${proprio && m.id !== d.moi.id ? `<button type="button" class="lien" data-cg-retirer="${m.id}">Retirer</button>` : ""}</li>`).join("")
+      + d.invites.map((x) => `<li><span class="cg-pile"><i style="--c:#7C8AA5">?</i></span><span><b>${esc(x.courriel)}</b><small>Invitation en attente</small></span>${proprio ? `<button type="button" class="lien" data-cg-retirer="${x.id}">Annuler</button>` : ""}</li>`).join("");
+    $("#cg-supprimer").hidden = !proprio;
+    if (!$("#cg-jour-voile").hidden && cg.jour) rendreJourGroupe();
+  }
+  function rendreJourGroupe() {
+    const iso = cg.jour, d = cg.data;
+    $("#cg-jour-titre").textContent = new Date(iso + "T12:00").toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase());
+    const jours = cg.membres.map((m) => ({ m, j: journeeMembre(m, iso) }));
+    const libres = jours.filter(({ j }) => CG_LIBRE.has(j.code) && !j.tsps.length && j.code);
+    $("#cg-jour-qui").innerHTML = (libres.length === jours.length && jours.length > 1 ? `<div class="cg-tous-libres">✦ Tout le monde est libre ce jour-là</div>` : "")
+      + jours.map(({ m, j }) => { const t = CG_TYPES[j.code];
+        return `<div class="cg-qui" style="--c:${m.c};--t:${t ? t[0] : "#7C8AA5"}"><i class="cg-av">${esc(initCg(m.nom))}</i><span><b>${esc(m.nom)}</b><small>${esc(j.nom)}${j.h ? ` · ${esc(hCourt(j.h[0]))} – ${esc(hCourt(j.h[1]))}` : ""}${j.tsps.map((x) => ` · + TS ${esc(hCourt(x.debut))} – ${esc(hCourt(x.fin))}`).join("")}</small></span><em>${esc(j.code || "–")}</em></div>`; }).join("");
+    const rdv = d.evenements.filter((e) => e.jour === iso);
+    $("#cg-jour-rdv").innerHTML = rdv.length ? rdv.map((e) => `<li style="--e:${CG_COULEURS[e.couleur % 10]}"><span><b>${esc(e.titre)}</b><small>${e.debut ? `${esc(hCourt(e.debut))}${e.fin ? ` – ${esc(hCourt(e.fin))}` : ""} · ` : "Toute la journée · "}${e.lieu ? esc(e.lieu) + " · " : ""}par ${esc(e.par)}</small>${e.note ? `<small>${esc(e.note)}</small>` : ""}</span>
+      <span class="fc-ligne"><button type="button" class="lien" data-cg-modifier="${e.id}">Modifier</button><button type="button" class="lien danger" data-cg-effacer="${e.id}">Retirer</button></span></li>`).join("") : `<li class="vide-petit">Aucun rendez-vous. Ajoutez-en un : tout le groupe le verra.</li>`;
+  }
+  function formRdv(e) {
+    cg.rdvEdite = e ? e.id : null; cg.rdvCouleur = e ? e.couleur % 10 : 0;
+    $("#cg-rdv-titre").value = e ? e.titre : ""; $("#cg-rdv-debut").value = e && e.debut || ""; $("#cg-rdv-fin").value = e && e.fin || "";
+    $("#cg-rdv-lieu").value = e && e.lieu || ""; $("#cg-rdv-note").value = e && e.note || "";
+    $("#cg-rdv-ok").textContent = e ? "Enregistrer" : "Ajouter"; $("#cg-rdv-annuler").hidden = !e;
+    $("#cg-rdv-couleurs").innerHTML = CG_COULEURS.map((c, i) => `<button type="button" role="radio" aria-checked="${i === cg.rdvCouleur}" data-cg-couleur="${i}" style="--e:${c}" aria-label="Couleur ${i + 1}"></button>`).join("");
+  }
+  function ouvrirJourGroupe(iso) { cg.jour = iso; rendreJourGroupe(); formRdv(null); $("#cg-jour-voile").hidden = false; }
+  $("#vue-groupes").addEventListener("click", async (e) => {
+    const t = (s) => e.target.closest(s);
+    let b;
+    if ((b = t("[data-cg-ouvrir]"))) return ouvrirGroupe(b.dataset.cgOuvrir);
+    if ((b = t("[data-cg-oui]")) || (b = t("[data-cg-non]"))) {
+      const oui = !!b.dataset.cgOui, id = b.dataset.cgOui || b.dataset.cgNon;
+      const { error } = await sb.rpc("cg_repondre", { p_cal: id, p_accepter: oui });
+      if (error) return toast(traduireErreur(error));
+      if (oui) return ouvrirGroupe(id);
+      return initGroupes();
+    }
+    if (t("#cg-retour")) { cg.ouvert = null; cg.data = null; return initGroupes(); }
+    if (t("#cg-renommer")) {
+      const h = $("#cg-nom"); if (!h || h.isContentEditable) return;
+      h.contentEditable = "true"; h.focus(); document.getSelection().selectAllChildren(h);
+      const fin = async () => { h.contentEditable = "false"; const nom = h.textContent.trim().slice(0, 60); if (!nom || nom === cg.data.nom) { h.textContent = cg.data.nom; return; }
+        const { error } = await sb.rpc("cg_renommer", { p_cal: cg.ouvert, p_nom: nom }); if (error) { h.textContent = cg.data.nom; return toast(traduireErreur(error)); } cg.data.nom = nom; toast("Calendrier renommé"); };
+      h.addEventListener("blur", fin, { once: true }); h.addEventListener("keydown", (k) => { if (k.key === "Enter") { k.preventDefault(); h.blur(); } });
+      return;
+    }
+    if ((b = t("[data-cg-cacher]"))) { const id = b.dataset.cgCacher; if (cg.caches.has(id)) cg.caches.delete(id); else cg.caches.add(id); return rendreGroupe(); }
+    if (t("#cg-prec") || t("#cg-suiv")) { cg.mois = isoPlus(cg.mois, t("#cg-prec") ? -1 : 32).slice(0, 7) + "-01"; return chargerGroupe(); }
+    if (t("#cg-auj")) { cg.mois = aujourdhuiISO().slice(0, 7) + "-01"; return chargerGroupe(); }
+    if ((b = t("[data-cg-jour]"))) return ouvrirJourGroupe(b.dataset.cgJour);
+    if ((b = t("[data-cg-retirer]"))) {
+      const { error } = await sb.rpc("cg_retirer", { p_cal: cg.ouvert, p_user: b.dataset.cgRetirer });
+      if (error) return toast(traduireErreur(error)); toast("Retiré du calendrier"); return chargerGroupe();
+    }
+    if (t("#cg-quitter")) {
+      if (!confirm("Quitter ce calendrier ? Vous ne verrez plus les rotations ni les rendez-vous du groupe.")) return;
+      const { error } = await sb.rpc("cg_retirer", { p_cal: cg.ouvert, p_user: null });
+      if (error) return toast(traduireErreur(error)); cg.ouvert = null; toast("Vous avez quitté le calendrier"); return initGroupes();
+    }
+    if (t("#cg-supprimer")) {
+      if (!confirm(`Supprimer « ${cg.data.nom} » pour tout le monde ? Les rendez-vous seront effacés.`)) return;
+      const { error } = await sb.rpc("cg_supprimer", { p_cal: cg.ouvert });
+      if (error) return toast(traduireErreur(error)); cg.ouvert = null; toast("Calendrier supprimé"); return initGroupes();
+    }
+  });
+  $("#cg-creer").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const nom = $("#cg-creer-nom").value.trim(); if (!nom) { $("#cg-creer-nom").focus(); return toast("Donnez un nom au calendrier"); }
+    const { data, error } = await sb.rpc("cg_creer", { p_nom: nom });
+    if (error) return toast(traduireErreur(error));
+    $("#cg-creer-nom").value = ""; toast("Calendrier créé : invitez maintenant vos collègues"); ouvrirGroupe(data);
+    setTimeout(() => { $("#cg-gestion").open = true; }, 400);
+  });
+  $("#cg-inviter").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const c = $("#cg-inviter-courriel"); if (!c.value.trim() || !c.checkValidity()) { c.focus(); return toast("Entrez le courriel Police Management du policier"); }
+    const { error } = await sb.rpc("cg_inviter", { p_cal: cg.ouvert, p_email: c.value.trim() });
+    if (error) return toast(traduireErreur(error));
+    c.value = ""; toast("Invitation envoyée. Si ce courriel appartient à un policier inscrit, il pourra rejoindre le calendrier."); chargerGroupe();
+  });
+  $("#cg-jour-fermer").addEventListener("click", () => ($("#cg-jour-voile").hidden = true));
+  $("#cg-jour-voile").addEventListener("click", async (e) => {
+    if (e.target.id === "cg-jour-voile") { e.target.hidden = true; return; }
+    const c = e.target.closest("[data-cg-couleur]"); if (c) { cg.rdvCouleur = +c.dataset.cgCouleur; $$("[data-cg-couleur]").forEach((x) => x.setAttribute("aria-checked", String(x === c))); return; }
+    const m = e.target.closest("[data-cg-modifier]"); if (m) { formRdv(cg.data.evenements.find((x) => x.id === m.dataset.cgModifier)); $("#cg-rdv-titre").focus(); return; }
+    const x = e.target.closest("[data-cg-effacer]");
+    if (x) { const { error } = await sb.rpc("cg_evenement_supprimer", { p_id: x.dataset.cgEffacer }); if (error) return toast(traduireErreur(error)); toast("Rendez-vous retiré"); return chargerGroupe(); }
+  });
+  $("#cg-rdv-annuler").addEventListener("click", () => formRdv(null));
+  $("#cg-rdv-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const titre = $("#cg-rdv-titre").value.trim(); if (!titre) { $("#cg-rdv-titre").focus(); return toast("Donnez un titre au rendez-vous"); }
+    const btn = $("#cg-rdv-ok"); btn.disabled = true;
+    const { error } = await sb.rpc("cg_evenement_sauver", { p_cal: cg.ouvert, p_id: cg.rdvEdite, p_jour: cg.jour, p_debut: $("#cg-rdv-debut").value, p_fin: $("#cg-rdv-fin").value, p_titre: titre, p_lieu: $("#cg-rdv-lieu").value, p_note: $("#cg-rdv-note").value, p_couleur: cg.rdvCouleur });
+    btn.disabled = false;
+    if (error) return toast(traduireErreur(error));
+    toast(cg.rdvEdite ? "Rendez-vous modifié" : "Rendez-vous ajouté au calendrier du groupe"); formRdv(null); chargerGroupe();
+  });
   /* ---------------- Calendrier commun : deux policiers inscrits (même d'un autre corps) voient l'horaire de l'autre ---------------- */
   let cc = [];
   async function chargerCommuns() {

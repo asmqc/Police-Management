@@ -35,7 +35,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://skafnhlxlptmykboqzfq.supabase.co" crossorigin>
   <link rel="stylesheet" href="assets/polices/polices.css">
-  <link rel="stylesheet" href="styles.css?v=202612102016">
+  <link rel="stylesheet" href="styles.css?v=202612102027">
 </head>
 <body>
   <!-- Chargement -->
@@ -1399,6 +1399,37 @@
 
     <!-- Vue App (installation) -->
     <!-- Bien-être et soutien : ressources publiques vérifiées, aucun renseignement recueilli -->
+    <!-- Calendriers de groupe : rotations de plusieurs policiers + rendez-vous partagés -->
+    <section id="vue-groupes" class="vue" hidden>
+      <div id="cg-liste-vue">
+        <div class="vue-tete"><h2>Calendriers de groupe</h2><p class="ref">Les rotations de tout le monde au même endroit, et vos rendez-vous en commun</p></div>
+        <div id="cg-invitations"></div>
+        <div id="cg-liste" class="cg-liste"></div>
+        <form id="cg-creer" class="cg-creer" novalidate>
+          <input id="cg-creer-nom" maxlength="60" placeholder="Nom du nouveau calendrier (ex. Famille, Relève B, Chalet)" autocomplete="off" aria-label="Nom du calendrier">
+          <button type="submit" class="cg-btn-neon">+ Créer</button>
+        </form>
+        <p class="aide">Chaque personne voit la rotation des autres (jours, soirs, nuits, congés, vacances, temps supplémentaire), jamais leurs notes ni leur paie. Les congés personnels s'affichent « Congé ». Tout le monde peut ajouter, modifier et retirer les rendez-vous du calendrier.</p>
+      </div>
+      <div id="cg-cal-vue" hidden>
+        <div class="cg-hero" id="cg-hero"></div>
+        <div class="cg-maintenant" id="cg-maintenant"></div>
+        <div class="cg-membres-bande" id="cg-legende" role="group" aria-label="Membres affichés"></div>
+        <div class="cg-mois-nav"><button type="button" class="cg-rond" id="cg-prec" aria-label="Mois précédent">‹</button><h3 id="cg-mois"></h3><button type="button" class="cg-rond" id="cg-suiv" aria-label="Mois suivant">›</button><button type="button" class="cg-pilule" id="cg-auj">Aujourd'hui</button></div>
+        <div class="cg-grille" id="cg-grille"></div>
+        <div class="cg-types" id="cg-types"></div>
+        <details class="cg-gestion" id="cg-gestion">
+          <summary>Membres et réglages</summary>
+          <ul class="cg-membres-liste" id="cg-membres-liste"></ul>
+          <form id="cg-inviter" class="cg-creer" novalidate>
+            <input id="cg-inviter-courriel" type="email" placeholder="Courriel Police Management d'un policier" autocomplete="off" aria-label="Courriel à inviter">
+            <button type="submit" class="cg-btn-neon">Inviter</button>
+          </form>
+          <div class="cg-actions-bas"><button type="button" class="lien" id="cg-quitter">Quitter ce calendrier</button><button type="button" class="lien danger" id="cg-supprimer" hidden>Supprimer le calendrier</button></div>
+        </details>
+      </div>
+    </section>
+
     <section id="vue-comparatif" class="vue" hidden>
       <div class="vue-tete">
         <h2>Comparer les conventions</h2>
@@ -2579,6 +2610,24 @@
     </section>
   </div>
 
+  <div id="cg-jour-voile" class="voile" hidden>
+    <section class="fiche-compte cg-fiche" role="dialog" aria-modal="true" aria-labelledby="cg-jour-titre">
+      <button class="btn-icone fermer" id="cg-jour-fermer" aria-label="Fermer">✕</button>
+      <h3 class="titre-voile" id="cg-jour-titre"></h3>
+      <div id="cg-jour-qui"></div>
+      <h4 class="cg-sous">Rendez-vous</h4>
+      <ul class="cg-rdv-liste" id="cg-jour-rdv"></ul>
+      <form id="cg-rdv-form" class="cg-rdv-form" novalidate>
+        <input id="cg-rdv-titre" maxlength="120" placeholder="Rendez-vous, souper, party de Noël…" aria-label="Titre" required>
+        <div class="cg-rdv-heures"><label>De <input type="time" id="cg-rdv-debut"></label><label>à <input type="time" id="cg-rdv-fin"></label></div>
+        <input id="cg-rdv-lieu" maxlength="120" placeholder="Lieu (facultatif)" aria-label="Lieu">
+        <input id="cg-rdv-note" maxlength="500" placeholder="Note (facultatif)" aria-label="Note">
+        <div class="cg-couleurs" id="cg-rdv-couleurs" role="radiogroup" aria-label="Couleur"></div>
+        <div class="cg-rdv-actions"><button type="button" class="btn-secondaire" id="cg-rdv-annuler" hidden>Annuler</button><button type="submit" class="cg-btn-neon" id="cg-rdv-ok">Ajouter</button></div>
+      </form>
+    </section>
+  </div>
+
   <div id="fetes-voile" class="voile" hidden>
     <section class="fiche-compte" role="dialog" aria-modal="true" aria-labelledby="fetes-titre">
       <button class="btn-icone fermer" id="fetes-fermer" aria-label="Fermer">✕</button>
@@ -2708,10 +2757,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=202612102016"></script>
+  <script src="config.js?v=202612102027"></script>
   <script src="assets/lib/supabase-2.45.4.js"></script>
-  <script src="i18n.js?v=202612102016"></script>
-  <script src="saison.js?v=202612102016"></script>
-  <script src="app.js?v=202612102016"></script>
+  <script src="i18n.js?v=202612102027"></script>
+  <script src="saison.js?v=202612102027"></script>
+  <script src="app.js?v=202612102027"></script>
 </body>
 </html>
