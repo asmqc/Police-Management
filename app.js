@@ -9437,6 +9437,9 @@ Format :
   // Fiche simple (administrateur, à l'essai) : le kilomètre en gros comme un panneau, le corps et le poste, la municipalité
   // et son code, trois gros boutons; tout le reste sous « Plus de détails »
   function ficheSimple(f, res, titre, lignes, rep) {
+    // Coordonnées inversées (longitude, latitude), comme demandé pour la billetterie
+    const bera = `${res.lon.toFixed(6)}, ${res.lat.toFixed(6)}`;
+    lignes = [...lignes, ["BERA", `<span class="ref">${esc(bera)}</span> <button class="lien" data-copier-code="${esc(bera)}">Copier</button>`]];
     let tete = `<h4 class="fs-titre">${esc(titre || "Ce point")}</h4>`, resume = "";
     if (res.borne && (res.autoroutier || res.borne.d <= 400)) {
       const [no, , dir] = res.borne.r, nr = nomRoute(no, rep), k = Math.round(res.borne.kmEstime * 10) / 10;
