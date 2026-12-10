@@ -7902,13 +7902,13 @@ Format :
       <article class="panneau ct-item" data-ct="${esc(c.id)}">
         <button type="button" class="ct-tete" data-ct-ouvrir="${esc(c.id)}" aria-expanded="false">
           <span class="ct-num">${esc(c.numero)}</span>
-          <span class="ct-art">CSR art. ${esc(c.article)}${c.codification ? ` · codif. ${esc(c.codification)}` : ""}</span><span class="ct-type-pastille ${c.type === "100391" ? "mun" : ""}">${c.type === "100391" ? "Municipal" : "National"}</span>
-          <small>${esc(dateConstat(c.date))}${c.lieu ? " · " + esc(c.lieu.slice(0, 60)) : ""}</small>
+          <span class="ct-art">CSR art. ${esc(c.article)}${c.codification ? `<span class="ct-sep">·</span>codif. ${esc(c.codification)}` : ""}</span><span class="ct-type-pastille ${c.type === "100391" ? "mun" : ""}">${c.type === "100391" ? "Municipal" : "National"}</span>
+          <small>${esc(dateConstat(c.date))}${c.lieu ? `<span class="ct-sep">·</span>${esc(nettoyerLieu(c.lieu).slice(0, 70))}${nettoyerLieu(c.lieu).length > 70 ? "…" : ""}` : ""}</small>
         </button>
         <div class="ct-detail" hidden>
-          ${c.infraction ? `<p><b>Infraction</b><br>${esc(c.infraction)}</p>` : ""}
-          <p><b>Code de la sécurité routière, article ${esc(c.article)}${c.codification ? ` · codification ${esc(c.codification)}` : ""}</b>${texteArt(c.article) ? `<br><span class="ct-texte-art">${esc(texteArt(c.article))}</span>` : ""}</p>
-          ${c.lieu ? `<p><b>Emplacement</b><br>${esc(c.lieu)}</p>` : ""}
+          ${c.infraction && texteLisible(c.infraction) ? `<p><b>Infraction</b><br>${esc(c.infraction)}</p>` : c.infraction ? `<p class="aide">Description de l'infraction mal lue sur la photo : touchez « Modifier » pour la corriger.</p>` : ""}
+          <p><b>Code de la sécurité routière, article ${esc(c.article)}${c.codification ? `<span class="ct-sep">·</span>codification ${esc(c.codification)}` : ""}</b>${texteArt(c.article) ? `<br><span class="ct-texte-art">${esc(texteArt(c.article))}</span>` : ""}</p>
+          ${c.lieu ? `<p><b>Emplacement</b><br>${esc(nettoyerLieu(c.lieu))}</p>` : ""}
           ${c.lat != null ? `<p class="aide">GPS : ${c.lat.toFixed(5)}, ${c.lon.toFixed(5)}</p>` : ""}
           ${c.narration ? `<p><b>Narration</b></p><p class="ct-narr">${esc(c.narration)}</p>` : `<p class="aide">Aucune narration.</p>`}
           <div class="ct-actions">
@@ -7964,6 +7964,34 @@ Format :
     return null;
   }
   function trouverHeure(t) { const m = t.match(/\b([01]?\d|2[0-3])\s?[:hH]\s?([0-5]\d)\b/); return m ? [+m[1], +m[2]] : null; }
+  // Texte vraiment lu (des mots), pas des signes mal reconnus comme « . Code. .. ; | = ., / « fe >) »
+  function texteLisible(t) {
+    const x = String(t || "").trim(); if (x.length < 10) return false;
+    const lettres = (x.match(/[a-zàâçéèêëîïôûùüÿœ]/gi) || []).length, signes = x.replace(/\s/g, "").length;
+    const mots = (x.match(/[a-zàâçéèêëîïôûùüÿœ]{3,}/gi) || []).length;
+    return lettres / Math.max(1, signes) >= 0.8 && mots >= 4 && !/[|=<>{}\[\]«»]{1}.*[|=<>{}\[\]«»]/.test(x);
+  }
+  // Lieu lu sur la photo, nettoyé : chiffres égarés (« 20260000 »), étiquettes voisines (« Heure : », « Roue 20 »), signes
+  // Noms d'autoroutes du Québec, pour corriger une lettre mal lue (« Tean-Lesage » → « Jean-Lesage »)
+  const NOMS_ROUTES = ["Jean-Lesage", "Félix-Leclerc", "Jean-Noël-Lavoie", "Robert-Bourassa", "Henri-IV", "Robert-Cliche", "Joseph-Armand-Bombardier", "Claude-Béchard", "Guy-Lafleur", "Dufferin-Montmorency", "Duplessis", "Laurentienne", "Chomedey", "Décarie", "Bonaventure", "Métropolitaine", "Papineau", "Ville-Marie", "Côte-de-Liesse", "Notre-Dame", "Champlain", "Samuel-De Champlain", "Jacques-Cartier", "Laviolette", "Pierre-Laporte", "Hippolyte-La Fontaine", "Louis-H.-La Fontaine", "Charest", "Vachon", "René-Lévesque"];
+  const distance1 = (a, b) => {
+    if (a === b) return true; if (Math.abs(a.length - b.length) > 1) return false;
+    let i = 0, j = 0, e = 0;
+    while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++e > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } }
+    return e + (a.length - i) + (b.length - j) <= 1;
+  };
+  function corrigerNomsRoutes(t) {
+    return t.replace(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ.'-]{6,}/g, (mot) => {
+      const k = normIA(mot); if (NOMS_ROUTES.some((n) => normIA(n) === k)) return mot;
+      const bon = NOMS_ROUTES.filter((n) => n.length >= 8 && distance1(normIA(n), k));
+      return bon.length === 1 ? bon[0] : mot;
+    });
+  }
+  function nettoyerLieu(t) {
+    return corrigerNomsRoutes(String(t || "")).replace(/\s+\b(heure|route|sia|direction|unit[eé]|borne|localisation|situation|c[oô]t[ée])\b\s*(\([^)]*\))?\s*:.*$/i, "")
+      .replace(/\s+\broue\b.*$/i, "").replace(/\b\d{5,}\b/g, "").replace(/[|=<>{}\[\]«»_]+/g, " ")
+      .replace(/\s+([,)])/g, "$1").replace(/\(\s+/g, "(").replace(/\s{2,}/g, " ").replace(/[\s,;:.-]+$/, "").trim();
+  }
   function analyserConstat(lignes, articlesConnus, codesMuni) {
     const rangees = rangeesTexte(lignes);
     const res = {};
@@ -8035,6 +8063,8 @@ Format :
       }
       if (res.lieu) break;
     }
+    // Lieu nettoyé : chiffres égarés (« 20260000 »), étiquettes voisines lues sur la même ligne
+    if (res.lieu) { res.lieu = nettoyerLieu(res.lieu); if (res.lieu.length < 4) delete res.lieu; }
     // Borne kilométrique et direction (« Direction : O », « Borne : 90 ») ajoutées au lieu; route si aucun lieu lu
     const champ = (re) => { for (const r of rangees) { const m = n(r).match(re); if (m) return m[1]; } return null; };
     const borne = champ(/\bborne\s*:?\s*(\d{1,3}(?:[.,]\d)?)\b/), dir = champ(/\bdirection\s*:?\s*(nord|sud|est|ouest|[nseo])\b/), route = champ(/\broute\s*:?\s*(\d{1,3})\b/);
@@ -8051,8 +8081,8 @@ Format :
         if (/date de l.?infraction|^\s*date\b|\bheure\b|\bendroit\b|\blieu\b|\bpeine\b|^\s*attestation\b|signification|montant reclame/.test(rn) || PERSONNEL.test(rn)) break;
         morceaux.push(rangees[i]);
       }
-      const d = morceaux.join(" ").replace(/\s+/g, " ").trim();
-      if (d.length >= 10) res.description = d.slice(0, 500);
+      const d = morceaux.join(" ").replace(/\s+/g, " ").replace(/^[^a-zàâçéèêëîïôûùüÿœ]+/i, "").trim();
+      if (texteLisible(d)) res.description = d.slice(0, 500);
     }
     // Municipalité : « Localisation (code municipal) : 58033 » → Boucherville, si le lieu ne la nomme pas déjà
     const code = champ(/code municipal\)?\s*:?\s*(\d{5})\b/), ville = code && codesMuni && codesMuni.get(code);

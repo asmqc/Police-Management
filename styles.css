@@ -3535,3 +3535,4 @@ html[data-theme="dark"] .demande.parrainage .parr-mois b, html[data-style="nuit"
 .rw-fiche #rw-bio { display: grid; gap: 8px; }
 .rw-fiche #rw-bio:not([hidden]) ~ * , .rw-fiche #rw-bio:not([hidden]) { }
 .rw-fiche .rw-oubli { justify-self: center; }
+.ct-sep { display: inline-block; margin: 0 .4em; opacity: .7; }
