@@ -9413,7 +9413,7 @@ Format :
     }
     lignes.push(["Coordonnées", `<span class="ref">${res.lat.toFixed(5)}, ${res.lon.toFixed(5)}</span>`]);
     const f = $("#fiche-lieu");
-    if (nav2()) { ficheSimple(f, res, titre, lignes, rep); return; }
+    ficheSimple(f, res, titre, lignes, rep); return; // fiche simple pour tout le monde (10 décembre 2026)
     f.innerHTML = `<button class="btn-icone fermer" aria-label="Fermer">✕</button>
       <h4>${esc(titre || "Ce point")}</h4>
       ${repere}
@@ -9434,7 +9434,7 @@ Format :
       $("[data-copier-adr]", cible).addEventListener("click", () => copier(a.complet));
     }).catch(() => { if (cible.isConnected) cible.textContent = "Adresse non disponible pour le moment"; });
   }
-  // Fiche simple (administrateur, à l'essai) : le kilomètre en gros comme un panneau, le corps et le poste, la municipalité
+  // Fiche simple (pour tous) : le kilomètre en gros comme un panneau, le corps et le poste, la municipalité
   // et son code, trois gros boutons; tout le reste sous « Plus de détails »
   function ficheSimple(f, res, titre, lignes, rep) {
     // Coordonnées inversées (longitude, latitude), comme demandé pour la billetterie
