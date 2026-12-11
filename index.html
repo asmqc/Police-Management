@@ -35,7 +35,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://skafnhlxlptmykboqzfq.supabase.co" crossorigin>
   <link rel="stylesheet" href="assets/polices/polices.css">
-  <link rel="stylesheet" href="styles.css?v=202612111234">
+  <link rel="stylesheet" href="styles.css?v=202612111411">
 </head>
 <body>
   <!-- Chargement -->
@@ -679,6 +679,7 @@
     <!-- Statistiques CSR : constats émis et annulés ou retirés, jour par jour (sur l'appareil seulement) -->
     <section id="vue-statscsr" class="vue" hidden>
       <div class="vue-tete"><h2>Statistiques CSR</h2><p class="ref">Vos constats émis et annulés ou retirés, jour par jour. Sur cet appareil seulement.</p></div>
+      <div id="sc-verrou" class="panneau sc-verrou" hidden><p><b>Vos statistiques sont protégées.</b> Elles restent seulement sur cet appareil, dans l'app, et s'ouvrent avec Face ID ou le code de l'appareil.</p><button type="button" class="btn-principal" id="sc-ouvrir">Déverrouiller</button></div>
       <div class="panneau sc-lire">
         <p><b>Photographiez l'écran de vos constats émis</b> (toute la liste visible, bien en face) : l'app compte les constats émis et ceux annulés ou retirés, par jour. Reprenez une photo quand vous voulez : un constat déjà compté ne l'est pas deux fois.</p>
         <div class="photo-choix"><button type="button" class="btn-principal" id="sc-photo">Prendre une photo</button><button type="button" class="btn-secondaire" id="sc-photo-galerie-btn">Choisir une photo</button></div>
@@ -2757,10 +2758,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=202612111234"></script>
+  <script src="config.js?v=202612111411"></script>
   <script src="assets/lib/supabase-2.45.4.js"></script>
-  <script src="i18n.js?v=202612111234"></script>
-  <script src="saison.js?v=202612111234"></script>
-  <script src="app.js?v=202612111234"></script>
+  <script src="i18n.js?v=202612111411"></script>
+  <script src="saison.js?v=202612111411"></script>
+  <script src="app.js?v=202612111411"></script>
 </body>
 </html>

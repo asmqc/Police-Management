@@ -7,6 +7,9 @@
   const FEUILLE_OFFERTE = false;
   // Ouvert dans l'app iPhone/iPad (WKWebView) : l'app ajoute « PoliceManagementApp » à l'identifiant du navigateur
   const estAppIOS = /PoliceManagementApp/.test(navigator.userAgent);
+  // Historique des constats et Statistiques CSR : offerts seulement dans l'app iPhone / iPad (stockage local protégé par iOS)
+  const surAppIOS = () => !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.registre);
+  const VUES_IOS_SEUL = ["constats", "statscsr"];
   // Effet de verre allégé sur les appareils modestes (flou moins coûteux)
   try { if ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4 && !/iPhone|iPad|Mac/.test(navigator.userAgent))) document.documentElement.classList.add("verre-leger"); } catch { /* facultatif */ }
   // App iOS « glass » : les barres (haut et onglets) sont natives, le site cache les siennes
@@ -653,6 +656,7 @@
     if (depart.startsWith("annonce=")) { const id = depart.slice(8); depart = "accueil"; setTimeout(() => ouvrirAnnonceParId(id), 600); } // ouverte depuis une notification
     if (depart.startsWith("carte@") || pointPartageEnAttente()) depart = "carte";
     document.body.classList.toggle("est-sq", estSQ() || p.role === "admin");
+    document.body.classList.toggle("est-admin", p.role === "admin");
     document.body.classList.toggle("a-convention", accesConvention());
     if (depart === "convention" && p.role !== "admin") await chargerMaConvention(); else chargerMaConvention();
     signalerActivite();
@@ -1588,6 +1592,7 @@ Question : ${question}
     if (nom === "messages") nom = FEUILLE_OFFERTE ? "feuille" : "forum"; // messagerie retirée le 13 novembre 2026
     if (nom === "feuille" && !FEUILLE_OFFERTE) nom = "fonctions"; // feuille de poste retirée pour le moment
     if (nom === "paie") { ouvrirPaie(); return; }
+    if (VUES_IOS_SEUL.includes(nom) && !surAppIOS()) { toast("Offert seulement dans l'app iPhone et iPad, pour garder vos données sur l'appareil."); nom = "accueil"; }
     if (nom === "horaire" && !etat.versPaie && hr.onglet === "stats" && stats.contexte === "paie" && etat.vue !== "horaire") { hr.onglet = "calendrier"; stats.contexte = "horaire"; }
     if (nom !== "compte" && nom !== etat.vue) etat.vueAvant = nom;
     etat.vue = nom;
@@ -1816,6 +1821,7 @@ Question : ${question}
   if (!FEUILLE_OFFERTE) $$("[data-poste='feuille']").forEach((b) => b.remove());
   $$("[data-poste]").forEach((b) => b.addEventListener("click", () => {
     const p = b.dataset.poste;
+    if (p === "ts" && !estAdmin()) return; // TS du poste : bêta, administrateur seulement
     if (["feuille", "forum", "messages", "idees"].includes(p)) { afficherVue(p); return; }
     hr.onglet = p;
     afficherVue("horaire");
@@ -2780,7 +2786,7 @@ Question : ${question}
     commun: { t: "Calendrier commun", s: "Voir l'horaire d'un autre policier qui a l'app", i: '<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/><circle cx="9" cy="15.5" r="1.6"/><circle cx="15" cy="15.5" r="1.6"/>' },
     partage: { t: "Échanges de quarts", s: "Offrir un quart ou prendre celui d'un collègue", i: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 3-6 6.5-6s6.5 2.4 6.5 6M17 4.5a3.5 3.5 0 0 1 0 7M19 14c1.7.7 3 2.3 3 5"/>' },
     posteh: { t: "Horaire du poste", s: "Les quarts de mes collègues", i: '<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M7 14h3M14 14h3M7 17h3"/>', poste: true },
-    tsposte: { t: "TS du poste", s: "Temps supplémentaire offert", i: '<path d="M12 3v3M12 13l3-3M5 13a7 7 0 1 0 14 0 7 7 0 0 0-14 0z"/>', poste: true },
+    tsposte: { admin: true, t: "TS du poste (bêta)", s: "Temps supplémentaire offert", i: '<path d="M12 3v3M12 13l3-3M5 13a7 7 0 1 0 14 0 7 7 0 0 0-14 0z"/>', poste: true },
     betaposte: { t: "Poste (bêta)", s: "Lecture de l'horaire du poste, PDF", i: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', admin: true },
     ts: { t: "Temps supp.", s: "Réclamation de TS", i: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>' },
     banques: { t: "Banques", s: "Vacances, maladie et autres banques", i: '<path d="M3 10l9-6 9 6M5 10v9M19 10v9M9 10v9M15 10v9M3 21h18"/>', sq: true },
@@ -2799,7 +2805,7 @@ Question : ${question}
     apropos: { t: "À propos", s: "Version et mises à jour", i: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>' },
     soutien: { t: "Bien-être", s: "Aide gratuite et confidentielle", i: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>' },
   };
-  const raccOffert = (k) => { if (k === "feuille" && !FEUILLE_OFFERTE) return false; const r = RACC_ACCUEIL[k]; return !!r && (!r.sq || estSQ()) && (!r.poste || estSQ() || estAdmin()) && (!r.admin || estAdmin()) && (!r.conv || accesConvention()); };
+  const raccOffert = (k) => { if (k === "feuille" && !FEUILLE_OFFERTE) return false; if (VUES_IOS_SEUL.includes(k) && !surAppIOS()) return false; const r = RACC_ACCUEIL[k]; return !!r && (!r.sq || estSQ()) && (!r.poste || estSQ() || estAdmin()) && (!r.admin || estAdmin()) && (!r.conv || accesConvention()); };
   // Onglet « Fonctionnalités » de l'accueil : tous les outils, regroupés
   const GROUPES_FONCTIONS = [
     ["Pour moi", ["entreprises", "soutien"]],
@@ -3128,6 +3134,7 @@ Question : ${question}
 
   function allerA(cible) {
     const ongletHoraire = { heures: "stats", posteh: "poste", tsposte: "ts", betaposte: "beta" }[cible];
+    if (cible === "tsposte" && !estAdmin()) return;
     if (ongletHoraire) { stats.contexte = "horaire"; $("#vue-horaire").classList.remove("ctx-paie"); afficherVue("horaire"); const b = $(`[data-hr-vue='${ongletHoraire}']`); if (b) b.click(); majOngletCourant(); return; }
     if (cible === "commun") { stats.contexte = "horaire"; $("#vue-horaire").classList.remove("ctx-paie"); hr.vue = null; hr.onglet = "commun"; afficherVue("horaire"); rendreHoraire(); majOngletCourant(); return; }
     if (cible === "partage") { stats.contexte = "horaire"; $("#vue-horaire").classList.remove("ctx-paie"); hr.onglet = "partage"; afficherVue("horaire"); rendreHoraire(); majOngletCourant(); return; }
@@ -3607,6 +3614,7 @@ Question : ${question}
     $("#hr-vide").hidden = lecture || !!affichee().config || enConfig;
     const ongletStats = hr.onglet === "stats" && !!src.config && !enConfig;
     const posteOk = (estSQ() || estAdmin()) && !lecture && !conj;
+    if (hr.onglet === "ts" && !estAdmin()) hr.onglet = "poste"; // TS du poste : bêta, administrateur seulement
     const ongletPoste = posteOk && !enConfig && (hr.onglet === "poste" || hr.onglet === "ts");
     $$("[data-hr-vue='poste'], [data-hr-vue='ts']").forEach((b) => (b.hidden = true)); // dans « Mon poste » maintenant
     $("#hr-onglets-vue").hidden = !src.config || enConfig || ongletPoste;
@@ -8383,7 +8391,7 @@ Format :
   let pontRegistre = pontNatifRegistre;
   const ct = { liste: [], ouvert: false, edition: null, type: "100400", lat: null, lon: null };
   function majOngletConstats() {
-    pontRegistre = pontNatifRegistre || (webCryptoOk ? registreWeb : null);
+    pontRegistre = pontNatifRegistre || null; // app iOS seulement (plus de registre chiffré dans le navigateur)
     $("#ct-avis-ios").hidden = !pontNatifRegistre; $("#ct-avis-web").hidden = !!pontNatifRegistre;
   }
   const compteRegistre = () => (etat.profil && etat.profil.id) || (etat.session && etat.session.user && etat.session.user.id) || "";
@@ -8746,8 +8754,19 @@ Format :
      Gardé sur cet appareil seulement. */
   const sc = { mois: null, jour: null, dernier: null, attente: null };
   const cleStats = () => "pm-stats-csr-" + compteRegistre();
-  const lireStats = () => { try { const d = JSON.parse(localStorage.getItem(cleStats()) || "null"); return d && d.v === 1 ? d : { v: 1, constats: {}, ajust: {} }; } catch { return { v: 1, constats: {}, ajust: {} }; } };
-  const ecrireStats = (d) => { try { localStorage.setItem(cleStats(), JSON.stringify(d)); return true; } catch { toast("Enregistrement impossible sur cet appareil."); return false; } };
+  // App iOS récente : gardées dans un fichier de l'app (chiffré par iOS, hors iCloud, ouvert avec Face ID), pas dans le navigateur.
+  // scNatif = texte JSON en mémoire pendant que c'est déverrouillé; null = verrouillé ou ancienne app (stockage du navigateur de l'app).
+  let scNatif = null, scNatifDispo = null;
+  const texteStats = () => scNatif !== null ? scNatif : localStorage.getItem(cleStats());
+  const lireStats = () => { try { const d = JSON.parse(texteStats() || "null"); return d && d.v === 1 ? d : { v: 1, constats: {}, ajust: {} }; } catch { return { v: 1, constats: {}, ajust: {} }; } };
+  const ecrireStats = (d) => {
+    if (scNatif !== null) {
+      scNatif = JSON.stringify(d);
+      appelRegistre("ecrire", { fichier: "stats", donnees: scNatif }).catch(() => toast("Enregistrement impossible sur cet appareil."));
+      return true;
+    }
+    if (scNatifDispo) { toast("Déverrouillez vos statistiques d'abord."); return false; }
+    try { localStorage.setItem(cleStats(), JSON.stringify(d)); return true; } catch { toast("Enregistrement impossible sur cet appareil."); return false; } };
   async function empreinte(t) { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pm-stats|" + t)); return [...new Uint8Array(h)].slice(0, 10).map((b) => b.toString(16).padStart(2, "0")).join(""); }
   // « 35 52COVR », « 326.1 14COVR » (lu parfois « 52C0VR », « 52 COVR ») : article, puis codification
   const RE_CODE_INF = /(?:^|\s)(\d{1,3}(?:[.,]\d{1,2})?)\s+(\d{1,3})\s?[CG][O0Q][A-Z0]{0,4}\b/i;
@@ -8831,7 +8850,40 @@ Format :
       rangees: rangs.map((r) => ({ no: r.no, s: r.s || "e", d: r.d || jourCommun, art: r.art || "", cod: r.cod || "" })),
       totaux: te || ta ? { e: te ? +te[1] : null, a: ta ? +ta[1] : null } : null };
   }
-  function initStatsCsr() {
+  async function ouvrirStatsNatif() {
+    await appelRegistre("deverrouiller");
+    let t = await appelRegistre("lire", { fichier: "stats" });
+    if (!t || t === "[]") t = JSON.stringify({ v: 1, constats: {}, ajust: {} });
+    // Reprise des statistiques gardées avant dans le navigateur de l'app, puis effacées de là
+    let ancien = null; try { ancien = localStorage.getItem(cleStats()); } catch { /* aucun */ }
+    if (ancien) {
+      try {
+        const a = JSON.parse(ancien), n = JSON.parse(t);
+        if (a && a.v === 1) { n.constats = { ...(a.constats || {}), ...(n.constats || {}) }; n.ajust = { ...(a.ajust || {}), ...(n.ajust || {}) }; t = JSON.stringify(n); }
+        await appelRegistre("ecrire", { fichier: "stats", donnees: t });
+        localStorage.removeItem(cleStats());
+      } catch { /* on garde l'ancien tel quel */ }
+    }
+    scNatif = t;
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden && scNatif !== null) { scNatif = null; if (etat.vue === "statscsr") majVerrouStats(true); } });
+  function majVerrouStats(verrou) {
+    const v = $("#vue-statscsr");
+    v.classList.toggle("sc-verrouille", verrou);
+    $("#sc-verrou").hidden = !verrou;
+  }
+  async function initStatsCsr() {
+    if (scNatifDispo === null) {
+      try { const e = await appelRegistre("etat"); scNatifDispo = !!(e && Array.isArray(e.fichiers) && e.fichiers.includes("stats")); } catch { scNatifDispo = false; }
+    }
+    if (scNatifDispo && scNatif === null) {
+      majVerrouStats(true);
+      try { await ouvrirStatsNatif(); } catch { return; }
+    }
+    majVerrouStats(false);
+    initStatsCsrSuite();
+  }
+  function initStatsCsrSuite() {
     if (!sc.mois) sc.mois = aujourdhuiISO().slice(0, 7);
     if (sc.attente) rendreAttenteStats(); else $("#sc-resultat").hidden = true;
     rendreStatsCsr();
@@ -8888,9 +8940,11 @@ Format :
     delete d.ajust[sc.jour];
     if (ecrireStats(d)) { toast("Jour effacé."); rendreStatsCsr(); }
   });
+  $("#sc-ouvrir").addEventListener("click", () => { initStatsCsr(); });
   $("#sc-tout-effacer").addEventListener("click", () => {
     if (!confirm("Effacer toutes vos statistiques CSR de cet appareil ? Cette action est définitive.")) return;
     try { localStorage.removeItem(cleStats()); } catch { /* facultatif */ }
+    if (scNatif !== null) { scNatif = null; appelRegistre("effacer", { fichier: "stats" }).then(() => { scNatif = JSON.stringify({ v: 1, constats: {}, ajust: {} }); rendreStatsCsr(); }).catch(() => toast("Effacement impossible.")); }
     sc.dernier = null; $("#sc-resultat").hidden = true; toast("Statistiques effacées."); rendreStatsCsr();
   });
   $("#sc-photo").addEventListener("click", () => $("#sc-photo-fichier").click());
