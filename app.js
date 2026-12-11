@@ -2783,6 +2783,8 @@ Question : ${question}
     tsposte: { t: "TS du poste", s: "Temps supplémentaire offert", i: '<path d="M12 3v3M12 13l3-3M5 13a7 7 0 1 0 14 0 7 7 0 0 0-14 0z"/>', poste: true },
     betaposte: { t: "Poste (bêta)", s: "Lecture de l'horaire du poste, PDF", i: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', admin: true },
     ts: { t: "Temps supp.", s: "Réclamation de TS", i: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>' },
+    banques: { t: "Banques", s: "Vacances, maladie et autres banques", i: '<path d="M3 10l9-6 9 6M5 10v9M19 10v9M9 10v9M15 10v9M3 21h18"/>', sq: true },
+    retraite: { t: "Retraite", s: "Projection de la rente", i: '<path d="M4 19c4 0 5-4 8-8s5-6 8-6M4 19h16M17 5h3v3"/>', sq: true },
     depenses: { t: "Dépenses", s: "Compte de dépenses", i: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>', sq: true },
     convention: { t: "Contrat de travail", s: "Convention collective", i: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h5"/>', conv: true },
     meteo: { t: "Météo et 511", s: "Soleil, météo, entraves", i: '<path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z"/>' },
@@ -2809,7 +2811,7 @@ Question : ${question}
   // Nouvelle barre (administrateur) : ce qui n'est plus dans la barre du bas est ici
   const GROUPES_FONCTIONS_NAV2 = [
     ["Horaire", ["groupes", "commun", "heures", "posteh", "tsposte", "betaposte"]],
-    ["Paie", ["paie", "ts", "depenses", "convention", "comparatif"]],
+    ["Paie", ["paie", "banques", "ts", "depenses", "retraite", "convention", "comparatif"]],
     ["Terrain", ["vitesse", "meteo", "corps", "position", "constats", "statscsr"]],
     ["Mon poste", ["feuille", "forum", "idees"]],
     ["Pour moi", ["entreprises", "soutien"]],
@@ -4997,7 +4999,9 @@ Question : ${question}
     $$("[data-stats-contrat]").forEach((b) => (b.hidden = !ctxPaie));
     if (ctxPaie && !sqMoi && stats.mode !== "ts") { stats.mode = "ts"; rendreStats(); return; }
     if (!ctxPaie && MODES_PAIE.includes(stats.mode)) { stats.mode = "mois"; rendreStats(); return; }
-    if (ctxPaie && etat.vue === "horaire") { for (const id of ["#hr-qui-bloc", "#hr-cible", "#hr-onglets-vue"]) $(id).hidden = true; $("#hr-titre").textContent = "Ma paie"; $("#hr-resume").textContent = sqMoi ? "Paie, réclamations et retraite" : "Réclamations"; }
+    if (ctxPaie && etat.vue === "horaire") { for (const id of ["#hr-qui-bloc", "#hr-cible", "#hr-onglets-vue"]) $(id).hidden = true; $("#hr-titre").textContent = "Ma paie"; $("#hr-resume").textContent = sqMoi ? "Paie, réclamations et retraite" : "Réclamations";
+      // Nouvelle barre : pas d'onglets en haut, le titre dit dans quelle section on est
+      if (nav2()) { const nm = { paie: "Ma paie", banques: "Banques", ts: "Temps supp.", depenses: "Dépenses", retraite: "Retraite" }[stats.mode]; if (nm) $("#hr-titre").textContent = nm; $("#hr-resume").textContent = ""; } }
     $(".hr-mois-tete", $("#stats-voile")).classList.toggle("sans-fleches", stats.mode === "banques" || stats.mode === "retraite");
     const actif = $(`[data-stats='${stats.mode}']`); if (actif && actif.scrollIntoView) actif.scrollIntoView({ block: "nearest", inline: "nearest" });
     if (stats.mode === "retraite") { rendreRetraiteStats(); return; }

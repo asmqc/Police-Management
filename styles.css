@@ -3909,3 +3909,5 @@ html.natif-carte-pleine .vue-carte { --natif-haut: calc(env(safe-area-inset-top,
 html:not([data-style]) .barre, html:not([data-style]) body:not([data-vue="carte"])::before {
   background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none;
 }
+/* Nouvelle barre : plus de barres d'onglets secondaires en haut des pages (tout passe par ⋯ Plus) */
+body.nav2 .sous-nav, body.nav2 #vue-horaire.ctx-paie .stats-mode { display: none !important; }
