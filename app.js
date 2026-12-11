@@ -1534,6 +1534,55 @@ Question : ${question}
   if (voixPossible()) speechSynthesis.getVoices(); // charge la liste des voix
   document.addEventListener("visibilitychange", () => { if (document.hidden) arreterLecture(); });
 
+  /* ---------------- Glisser vers le bas pour fermer une feuille (téléphone) ----------------
+     Toutes les fenêtres qui montent du bas (.fiche-compte) : on les tire vers le bas avec le doigt.
+     Si on descend assez (ou d'un coup rapide), la fenêtre se ferme par son bouton ✕ (mêmes effets qu'un clic). */
+  (() => {
+    let g = null;
+    const fermerFeuille = (f) => {
+      const b = f.querySelector(":scope > .fermer, :scope > [aria-label='Fermer'], .fermer, [aria-label='Fermer']");
+      if (b) b.click();
+    };
+    document.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1 || matchMedia("(min-width: 700px)").matches) return;
+      const f = e.target.closest(".voile:not([hidden]) .fiche-compte");
+      if (!f || e.target.closest("input, textarea, select, [contenteditable], .leaflet-container, .no-glisser")) return;
+      // Fenêtres obligatoires (consentement, vérification) : pas de ✕, donc pas de glisser
+      if (!f.querySelector(".fermer, [aria-label='Fermer']")) return;
+      // Seulement quand le contenu est en haut (sinon le doigt fait défiler la fenêtre normalement)
+      let el = e.target, defile = false;
+      while (el && el !== f.parentElement) { if (el.scrollTop > 0) { defile = true; break; } el = el.parentElement; }
+      if (defile) return;
+      g = { f, y0: e.touches[0].clientY, t0: Date.now(), dy: 0, actif: false };
+    }, { passive: true });
+    document.addEventListener("touchmove", (e) => {
+      if (!g) return;
+      const dy = e.touches[0].clientY - g.y0;
+      if (!g.actif) { if (dy > 8) { g.actif = true; g.f.style.transition = "none"; } else if (dy < -4) { g = null; return; } else return; }
+      g.dy = Math.max(0, dy);
+      g.f.style.transform = `translateY(${g.dy}px)`;
+      const v = g.f.closest(".voile"); if (v) v.style.opacity = String(Math.max(.35, 1 - g.dy / 600));
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+    const finir = () => {
+      if (!g) return;
+      const { f, dy, t0, actif } = g; g = null;
+      if (!actif) return;
+      const v = f.closest(".voile");
+      const vite = dy / Math.max(1, Date.now() - t0) > 0.6;
+      if (dy > 110 || (vite && dy > 40)) {
+        f.style.transition = "transform .2s ease-in"; f.style.transform = "translateY(100%)";
+        setTimeout(() => { fermerFeuille(f); f.style.transition = ""; f.style.transform = ""; if (v) v.style.opacity = ""; }, 190);
+      } else {
+        f.style.transition = "transform .25s cubic-bezier(.2,.8,.2,1)"; f.style.transform = "";
+        if (v) v.style.opacity = "";
+        setTimeout(() => { f.style.transition = ""; }, 260);
+      }
+    };
+    document.addEventListener("touchend", finir, { passive: true });
+    document.addEventListener("touchcancel", finir, { passive: true });
+  })();
+
   /* ---------------- Navigation ---------------- */
   function afficherVue(nom) {
     if (nom === "messages") nom = FEUILLE_OFFERTE ? "feuille" : "forum"; // messagerie retirée le 13 novembre 2026
