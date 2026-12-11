@@ -3867,3 +3867,11 @@ body.nav2 .chip-grand.q.q-X::after { font-size: .8em; }
 .pere-noel svg { display: block; width: 100%; height: auto; }
 :root[data-theme="dark"] .pere-noel { filter: drop-shadow(0 0 10px rgba(255,231,160,.35)); }
 html[data-style="nuit"] .pere-noel { display: none; }
+/* Jour de paie SQ (aux deux jeudis), toujours affiché */
+.paie-jour { position: absolute; right: 3px; bottom: 3px; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; font: 900 .62rem/1 var(--f-titre); color: #fff; background: #138A55; box-shadow: 0 0 0 1.5px var(--surface); pointer-events: none; }
+#hr-grille button { position: relative; }
+#hr-grille.g2 .paie-jour { top: 4px; right: 4px; bottom: auto; }
+.paie-jour.grand { position: static; width: 34px; height: 34px; font-size: 1rem; flex: none; }
+.ag-paie { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin: 6px 0; border-radius: 14px; background: color-mix(in srgb, #138A55 9%, var(--surface)); border-left: 4px solid #138A55; }
+.ag-paie small { display: block; color: var(--fg-doux); }
+#hr-grille.g2 .paie-jour { top: 2px; right: 2px; width: 13px; height: 13px; font-size: .55rem; }

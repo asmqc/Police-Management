@@ -3777,7 +3777,7 @@ Question : ${question}
       const dansMois = Number(iso.slice(5, 7)) === m;
       const evs = parJour[iso] || [];
       html += `<button data-jour="${iso}" class="${dansMois ? "" : "hors"} ${iso === auj ? "auj" : ""} ${iso === cal.sel ? "choisi" : ""} ${qq.exception && rotationVisible() ? "exc" : ""}" aria-label="${esc(new Date(iso + "T12:00").toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" }))} : ${esc(QUARTS[qq.code] ? QUARTS[qq.code].nom : "aucun quart")}${evs.length ? `, ${evs.length} événement${evs.length > 1 ? "s" : ""}` : ""}">
-        <span class="num">${Number(iso.slice(8))}</span>${grilleClaire() ? caseClaire(qq, evs) : carresJour(qq, evs)}</button>`;
+        <span class="num">${Number(iso.slice(8))}</span>${grilleClaire() ? caseClaire(qq, evs) : carresJour(qq, evs)}${affichee() === hr && estJourPaie(iso) ? `<span class="paie-jour" title="Jour de paie">$</span>` : ""}</button>`;
     }
     $("#hr-grille").innerHTML = html;
     $("#hr-grille").classList.toggle("g2", grilleClaire());
@@ -3875,6 +3875,7 @@ Question : ${question}
         ${tsPlus ? `<span class="chip-grand ts-chip">TS</span>` : `<span class="chip-grand q q-${esc(k)}">${esc(k)}</span>`}
         <span><b>${esc(tsPlus ? (qq.code === "C" || !travail ? "TS (jour de congé)" : "TS en plus du quart") : QUARTS[k].nom)}</b><small>${tsPlus ? (inf.debut ? `${esc(inf.debut)} – ${esc(inf.fin)}` : "Heures à ajouter") : `Ajouté en plus${inf.debut ? ` · ${esc(inf.debut)} – ${esc(inf.fin)}` : ""}`}${inf.comme ? ` · fait comme ${inf.comme === "sergent" ? "sergent" : "agent"}` : ""}${inf.pris === "banque" ? " · compensé" : ""}</small>${tsPlus && alimOffert() && inf.debut ? (inf.alimente ? `<small class="ts-statut ok">✓ Entré dans le système</small>` : !inf.aConfirmer && finTS(iso, inf.debut, inf.fin) <= new Date() ? `<small class="ts-statut">À entrer dans le système</small>` : "") : ""}${inf.note ? `<small>${esc(inf.note)}</small>` : ""}${k === "X" && !inf.debut && !lecture ? `<small class="tsp-ligne">Ajoutez les heures pour qu'il compte dans la paie</small>` : ""}</span>
         ${lecture ? "" : `<span class="ag-plus-actions"><button type="button" class="lien" data-ag-modifier="${esc(k)}" data-iso="${iso}">Modifier</button><button type="button" class="lien" data-ag-retirer="${esc(k)}" data-iso="${iso}">Retirer</button></span>`}</div>`; }).join("") : ""}
+      ${affichee() === hr && estJourPaie(iso) ? `<div class="ag-paie"><span class="paie-jour grand">$</span><span><b>Jour de paie</b><small>Paie aux deux semaines (jeudi)</small></span></div>` : ""}
       ${(() => { try { const al = estSQ() ? alertesRepos(iso) : []; return al.map((a) => `<p class="ag-alerte">${esc(a)}</p>`).join(""); } catch { return ""; } })()}
       ${occs.map((o) => `<button type="button" class="ag-ev" data-ev="${o.ev.id}" data-occ="${o.debut.toISOString()}" style="--c:${couleurEv(o.ev)}">
         <span class="ag-heure">${esc(plageTexte(o, iso))}</span><span><b>${esc(o.ev.titre)}</b>${o.ev.lieu ? `<small>${esc(o.ev.lieu)}</small>` : ""}</span></button>`).join("")}
@@ -4443,6 +4444,17 @@ Question : ${question}
     let verse = jeudi; // jour férié : jour ouvrable précédent (art. 20.01)
     while (FERIES_FIXES.includes(verse.slice(5)) || [0, 6].includes(new Date(verse + "T12:00").getDay())) verse = isoPlus(verse, -1);
     return { jeudi, verse };
+  }
+  // Jours de paie SQ (tous les deux jeudis, devancés si férié) : affichés pour tous les membres SQ, sans réglage pour les retirer
+  function estJourPaie(iso) {
+    if (!estSQ()) return false;
+    const n = Math.floor((jourUTC(iso) - jourUTC(PAIE_ANCRE)) / 14);
+    for (const m of [n, n + 1]) {
+      let v = isoPlus(PAIE_ANCRE, m * 14);
+      while (FERIES_FIXES.includes(v.slice(5)) || [0, 6].includes(new Date(v + "T12:00").getDay())) v = isoPlus(v, -1);
+      if (v === iso) return true;
+    }
+    return false;
   }
   const reglagesPaie = () => ({ decalage: 12, rrmsq: 0, syndicat: 0, assurances: 0, autres: 0, ...((etat.paie && etat.paie.retenues) || {}) });
   // Répartition des minutes d'un quart régulier selon les primes
@@ -7619,7 +7631,7 @@ Format :
         const lib = k === "C" && ts ? "TS" : c ? c[2] || k : "";
         const cc = c || (k === "C" && ts ? COUL.X : null);
         const style = cc ? `--f:${cc[0]}` : "";
-        cases += `<i class="j${c || (k === "C" && ts) ? " q" : ""}${iso === auj ? " auj" : ""}"${style ? ` style="${style}"` : ""}><b>${d}</b>${lib ? `<span>${lib}</span>` : ""}${ts && k !== "C" ? `<em>TS</em>` : ""}</i>`;
+        cases += `<i class="j${c || (k === "C" && ts) ? " q" : ""}${iso === auj ? " auj" : ""}"${style ? ` style="${style}"` : ""}><b>${d}</b>${lib ? `<span>${lib}</span>` : ""}${ts && k !== "C" ? `<em>TS</em>` : ""}${src === hr && estJourPaie(iso) ? `<u>$</u>` : ""}</i>`;
       }
       const res = ["J", "S", "N", "X", "V"].filter((k) => tm[k]).map((k) => `<span style="--c:${COUL[k][0]}">${tm[k]}&nbsp;${k === "X" ? "TS" : k}</span>`).join("");
       mois += `<section><header><h2>${esc(premier.toLocaleDateString("fr-CA", { month: "long" }))}</h2><div class="mres">${res}</div></header><div class="g">${cases}</div></section>`;
@@ -7628,7 +7640,7 @@ Format :
     const cartes = [["J", "Jours"], ["S", "Soirs"], ["N", "Nuits"], ["X", "TS"], ["V", "Vacances"]].filter(([k]) => tot[k])
       .map(([k, l]) => `<div class="stat" style="--c:${COUL[k][0]}"><b>${tot[k]}</b><span>${l}</span><small>${["J", "S", "N"].includes(k) && heuresDe(k, src) ? esc(heuresDe(k, src)) : "jours"}</small></div>`).join("");
     const legende = codes.map((k) => `<span><i style="--f:${COUL[k][0]}">${COUL[k][2] || k}</i>${esc(nomCode(k))}</span>`).join("")
-      + `<span><i class="vide"></i>Congé</span><span><i class="vide aujl"></i>Aujourd'hui</span>`;
+      + `<span><i class="vide"></i>Congé</span><span><i class="vide aujl"></i>Aujourd'hui</span>${src === hr && estSQ() ? `<span><i class="paie">$</i>Jour de paie</span>` : ""}`;
     const jm = (iso) => new Date(iso + "T12:00").toLocaleDateString("fr-CA", { day: "numeric", month: "short" }).replace(".", "");
     let moisCourant = "";
     const lignesDet = details.map((d) => {
@@ -7677,9 +7689,10 @@ Format :
       .g i.j span{font-size:7.5px;font-weight:800;margin-top:2px;color:var(--f);letter-spacing:.02em}
       .g i.j em{position:absolute;right:-1px;top:-3px;font-style:normal;font-size:6.5px;font-weight:900;background:#E5384F;color:#fff;border-radius:2px;padding:0 2px;line-height:1.35}
       .g i.auj{outline:1.5px solid #0F1B33;outline-offset:1px}
+      .g i.j u{position:absolute;left:-1px;bottom:-2px;text-decoration:none;font-size:7px;font-weight:900;background:#138A55;color:#fff;border-radius:50%;width:10px;height:10px;display:grid;place-items:center;box-shadow:0 0 0 1px #fff}
       .leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:18px 0 0;padding-top:10px;border-top:1px solid #E6E9F0;font-size:11px;color:#3A4660}
       .leg i{font-style:normal;display:inline-grid;place-items:center;min-width:20px;height:15px;padding:0 3px;border-radius:3px;margin-right:6px;font-size:8px;font-weight:900;vertical-align:-3px;color:var(--f);background:color-mix(in srgb,var(--f) 16%,#fff);box-shadow:inset 0 -2px 0 var(--f)}
-      .leg i.vide{background:#fff;box-shadow:inset 0 0 0 1px #DDE2EC}.leg i.aujl{box-shadow:none;outline:1.5px solid #0F1B33}
+      .leg i.vide{background:#fff;box-shadow:inset 0 0 0 1px #DDE2EC}.leg i.aujl{box-shadow:none;outline:1.5px solid #0F1B33}.leg i.paie{background:#138A55;color:#fff;box-shadow:none;border-radius:50%;min-width:15px;width:15px}
       .details h2{font-size:12px}.det-sous{margin:4px 0 8px;font-size:10.5px;color:#7A859C}
       .det-total{display:flex;justify-content:space-between;align-items:baseline;padding:8px 10px;margin-bottom:6px;border-radius:6px;background:#FDECEE;color:#B4232F;font-weight:700;font-size:11.5px}.det-total b{font-size:16px}
       .details h3{margin:10px 0 3px;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:#9AA3B5}
