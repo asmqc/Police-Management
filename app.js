@@ -6596,6 +6596,7 @@ Format :
     if (ongletAdmin === "outils") { initAdminEtat(); chargerEtatService(); }
     if (ongletAdmin === "stats") rendreBilanAdmin();
     if (ongletAdmin === "loi25") rendreBilanLoi25();
+    if (ongletAdmin === "notifications") rendreAlertesSecurite();
   }));
 
   // Capacité : serveur Small depuis le 17 novembre 2026; alerte à 850 et à 1 000 membres actifs (seuils dans prive.parametres_capacite)
@@ -12543,13 +12544,13 @@ Format :
     b.hidden = !l.length;
     if (l.length) b.innerHTML = `<span class="sec-ico" aria-hidden="true">🚨</span><span><b>${l.length} alerte${l.length > 1 ? "s" : ""} de sécurité à vérifier</b><small>${esc(SEC_TYPES[l[0].type]?.t || "")} · ${esc([l[0].grade, l[0].nom].filter(Boolean).join(" "))}</small></span><i>›</i>`;
   }
-  $("#ac-securite").addEventListener("click", () => afficherVue("admin"));
+  $("#ac-securite").addEventListener("click", () => { afficherVue("admin"); const t = $("[data-adm-onglet='notifications']"); if (t) t.click(); });
   async function rendreAlertesSecurite() {
     const z = $("#adm-alertes"); if (!z) return;
     const l = await chargerAlertesSecurite();
-    const ouvertes = l.filter((a) => !a.traitee_le), faites = l.filter((a) => a.traitee_le).slice(0, 5);
-    z.hidden = !l.length;
-    if (!l.length) return;
+    const ouvertes = l.filter((a) => !a.traitee_le), faites = l.filter((a) => a.traitee_le).slice(0, 10);
+    const nb = $("#adm-notif-nb"); if (nb) { nb.hidden = !ouvertes.length; nb.textContent = ouvertes.length; }
+    if (!l.length) { z.innerHTML = `<div class="sec-tete"><b>🔔 Notifications de sécurité</b></div><p class="aide">Aucune alerte pour le moment. Vous serez averti si un mot de passe ou un courriel change, si un compte se connecte d'un nouvel appareil ou depuis plusieurs endroits en peu de temps.</p>`; return; }
     const quand = (t) => new Date(t).toLocaleString("fr-CA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     const ligne = (a, ouverte) => `<div class="sec-ligne${ouverte ? " ouverte" : ""}">
       <span class="sec-type">${SEC_TYPES[a.type]?.i || "⚠️"}</span>
@@ -12559,7 +12560,7 @@ Format :
         <button type="button" class="btn-secondaire" data-sec-ok="${a.id}">C'est correct</button>
         ${a.statut === "bloque" ? `<button type="button" class="btn-secondaire" data-sec-fiche="${a.user_id}">Fiche</button>` : `<button type="button" class="btn-danger" data-sec-bloquer="${a.id}" data-u="${a.user_id}">Bloquer</button>`}
       </div>` : ""}</div>`;
-    z.innerHTML = `<div class="sec-tete"><b>🚨 Alertes de sécurité</b>${ouvertes.length ? `<span class="sec-nb">${ouvertes.length}</span>` : ""}</div>
+    z.innerHTML = `<div class="sec-tete"><b>🔔 Notifications de sécurité</b>${ouvertes.length ? `<span class="sec-nb">${ouvertes.length}</span>` : ""}</div>
       ${ouvertes.length ? ouvertes.map((a) => ligne(a, true)).join("") : `<p class="aide">Rien à vérifier.</p>`}
       ${faites.length ? `<details class="sec-faites"><summary>Déjà vérifiées</summary>${faites.map((a) => ligne(a, false)).join("")}</details>` : ""}
       <p class="aide">Rien n'est bloqué automatiquement. « Bloquer » déconnecte tout de suite tous les appareils du compte. Débloquez-le dans sa fiche quand vous avez confirmé avec la personne (au besoin, donnez-lui un mot de passe temporaire).</p>`;

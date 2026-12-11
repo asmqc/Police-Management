@@ -3952,3 +3952,4 @@ body:not(.est-admin) [data-poste="ts"], body:not(.est-admin) [data-hr-vue="ts"] 
 .sec-actions button { padding: 8px 14px; font-size: .9rem; }
 .sec-faites summary { cursor: pointer; color: var(--fg-doux); padding: 6px 0; }
 .sec-faites .sec-ligne { opacity: .75; }
+.badge-ligne.rouge { background: var(--rouge); color: #fff; }
