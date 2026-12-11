@@ -3875,3 +3875,4 @@ html[data-style="nuit"] .pere-noel { display: none; }
 .ag-paie { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin: 6px 0; border-radius: 14px; background: color-mix(in srgb, #138A55 9%, var(--surface)); border-left: 4px solid #138A55; }
 .ag-paie small { display: block; color: var(--fg-doux); }
 #hr-grille.g2 .paie-jour { top: 2px; right: 2px; width: 13px; height: 13px; font-size: .55rem; }
+#hr-grille button[data-paie]:not(.auj):not(.choisi) { box-shadow: inset 0 0 0 2px #138A55; border-radius: 12px; }

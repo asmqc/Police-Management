@@ -3777,7 +3777,7 @@ Question : ${question}
       const dansMois = Number(iso.slice(5, 7)) === m;
       const evs = parJour[iso] || [];
       html += `<button data-jour="${iso}" class="${dansMois ? "" : "hors"} ${iso === auj ? "auj" : ""} ${iso === cal.sel ? "choisi" : ""} ${qq.exception && rotationVisible() ? "exc" : ""}" aria-label="${esc(new Date(iso + "T12:00").toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" }))} : ${esc(QUARTS[qq.code] ? QUARTS[qq.code].nom : "aucun quart")}${evs.length ? `, ${evs.length} événement${evs.length > 1 ? "s" : ""}` : ""}">
-        <span class="num">${Number(iso.slice(8))}</span>${grilleClaire() ? caseClaire(qq, evs) : carresJour(qq, evs)}${affichee() === hr && estJourPaie(iso) ? `<span class="paie-jour" title="Jour de paie">$</span>` : ""}</button>`;
+        <span class="num">${Number(iso.slice(8))}</span>${grilleClaire() ? caseClaire(qq, evs) : carresJour(qq, evs)}${affichee() === hr && estJourPaie(iso) ? `<span class="paie-jour" title="Jour de paie">$</span>` : ""}</button>`.replace("<button", affichee() === hr && estJourPaie(iso) ? '<button data-paie="1"' : "<button");
     }
     $("#hr-grille").innerHTML = html;
     $("#hr-grille").classList.toggle("g2", grilleClaire());
@@ -7631,7 +7631,7 @@ Format :
         const lib = k === "C" && ts ? "TS" : c ? c[2] || k : "";
         const cc = c || (k === "C" && ts ? COUL.X : null);
         const style = cc ? `--f:${cc[0]}` : "";
-        cases += `<i class="j${c || (k === "C" && ts) ? " q" : ""}${iso === auj ? " auj" : ""}"${style ? ` style="${style}"` : ""}><b>${d}</b>${lib ? `<span>${lib}</span>` : ""}${ts && k !== "C" ? `<em>TS</em>` : ""}${src === hr && estJourPaie(iso) ? `<u>$</u>` : ""}</i>`;
+        cases += `<i class="j${c || (k === "C" && ts) ? " q" : ""}${iso === auj ? " auj" : ""}"${style ? ` style="${style}"` : ""}><b>${d}</b>${lib ? `<span>${lib}</span>` : ""}${ts && k !== "C" ? `<em>TS</em>` : ""}${src === hr && estJourPaie(iso) ? `<u>$</u>` : ""}</i>`.replace('<i class="j', src === hr && estJourPaie(iso) ? '<i class="j paie' : '<i class="j');
       }
       const res = ["J", "S", "N", "X", "V"].filter((k) => tm[k]).map((k) => `<span style="--c:${COUL[k][0]}">${tm[k]}&nbsp;${k === "X" ? "TS" : k}</span>`).join("");
       mois += `<section><header><h2>${esc(premier.toLocaleDateString("fr-CA", { month: "long" }))}</h2><div class="mres">${res}</div></header><div class="g">${cases}</div></section>`;
@@ -7689,10 +7689,11 @@ Format :
       .g i.j span{font-size:7.5px;font-weight:800;margin-top:2px;color:var(--f);letter-spacing:.02em}
       .g i.j em{position:absolute;right:-1px;top:-3px;font-style:normal;font-size:6.5px;font-weight:900;background:#E5384F;color:#fff;border-radius:2px;padding:0 2px;line-height:1.35}
       .g i.auj{outline:1.5px solid #0F1B33;outline-offset:1px}
-      .g i.j u{position:absolute;left:-1px;bottom:-2px;text-decoration:none;font-size:7px;font-weight:900;background:#138A55;color:#fff;border-radius:50%;width:10px;height:10px;display:grid;place-items:center;box-shadow:0 0 0 1px #fff}
+      .g i.j.paie{outline:2px solid #138A55;outline-offset:-1px;z-index:1}
+      .g i.j u{position:absolute;right:2px;bottom:1px;text-decoration:none;font-size:8px;font-weight:900;color:#138A55;line-height:1}
       .leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:18px 0 0;padding-top:10px;border-top:1px solid #E6E9F0;font-size:11px;color:#3A4660}
       .leg i{font-style:normal;display:inline-grid;place-items:center;min-width:20px;height:15px;padding:0 3px;border-radius:3px;margin-right:6px;font-size:8px;font-weight:900;vertical-align:-3px;color:var(--f);background:color-mix(in srgb,var(--f) 16%,#fff);box-shadow:inset 0 -2px 0 var(--f)}
-      .leg i.vide{background:#fff;box-shadow:inset 0 0 0 1px #DDE2EC}.leg i.aujl{box-shadow:none;outline:1.5px solid #0F1B33}.leg i.paie{background:#138A55;color:#fff;box-shadow:none;border-radius:50%;min-width:15px;width:15px}
+      .leg i.vide{background:#fff;box-shadow:inset 0 0 0 1px #DDE2EC}.leg i.aujl{box-shadow:none;outline:1.5px solid #0F1B33}.leg i.paie{background:#fff;color:#138A55;box-shadow:none;outline:2px solid #138A55;outline-offset:-1px;place-items:end;padding:0 2px 1px 0;font-size:8px}
       .details h2{font-size:12px}.det-sous{margin:4px 0 8px;font-size:10.5px;color:#7A859C}
       .det-total{display:flex;justify-content:space-between;align-items:baseline;padding:8px 10px;margin-bottom:6px;border-radius:6px;background:#FDECEE;color:#B4232F;font-weight:700;font-size:11.5px}.det-total b{font-size:16px}
       .details h3{margin:10px 0 3px;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:#9AA3B5}
