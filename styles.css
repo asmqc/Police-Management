@@ -3887,3 +3887,5 @@ html.app-natif body.nav2:not(.carte-plein) .vue-carte .carte-outils { top: calc(
 html.app-natif body.nav2:not(.carte-plein) .vue-carte .legende { top: calc(var(--natif-haut) + 68px); }
 html.app-natif body.nav2:not(.carte-plein) .vue-carte .btn-repere { top: calc(var(--natif-haut) + 122px); }
 html.app-natif body.nav2:not(.carte-plein) .vue-carte .btn-mesure { top: calc(var(--natif-haut) + 176px); }
+/* App iPhone : carte plein écran (la barre native du haut est cachée sur cet onglet) ; les outils se placent juste sous l'encoche */
+html.natif-carte-pleine .vue-carte { --natif-haut: calc(env(safe-area-inset-top, 0px) + 2px); }

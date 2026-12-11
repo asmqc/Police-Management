@@ -26,6 +26,8 @@
     addEventListener("orientationchange", () => setTimeout(majHauteurEcran, 350));
   }
   if (estAppIOS) document.documentElement.classList.add("app-ios");
+  // App iPhone récente : la carte prend tout l'écran (pas de barre native du haut sur l'onglet Carte)
+  if (pontNatif && /PMCartePleine\//.test(navigator.userAgent)) document.documentElement.classList.add("natif-carte-pleine");
   // Lien « point partagé » : #carte@46.81234,-71.21234
   { const m = (location.hash || "").match(/^#carte@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/); if (m) { try { sessionStorage.setItem("pm-point", JSON.stringify([+m[1], +m[2]])); } catch { /* facultatif */ } } }
   const pointPartageEnAttente = () => { try { return JSON.parse(sessionStorage.getItem("pm-point") || "null"); } catch { return null; } };

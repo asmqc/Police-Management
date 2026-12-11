@@ -306,7 +306,7 @@
           // (zoom, logo Plans) au-dessus de la barre d'onglets
           try {
             if (document.documentElement.classList.contains("app-natif") && el.id === "carte" && mk.Padding) {
-              const sonde = (v) => { const d = document.createElement("div"); d.style.cssText = `position:absolute;visibility:hidden;height:var(${v})`; document.body.appendChild(d); const h = d.offsetHeight; d.remove(); return h; };
+              const sonde = (v) => { const d = document.createElement("div"); d.style.cssText = `position:absolute;visibility:hidden;height:var(${v})`; el.appendChild(d); const h = d.offsetHeight; d.remove(); return h; };
               this._padNatif = () => { const plein = document.body.classList.contains("carte-plein"); this.map.padding = new mk.Padding(plein ? 0 : sonde("--natif-haut"), 0, plein ? 0 : sonde("--natif-bas"), 0); };
               this._padNatif();
               new MutationObserver(() => this._padNatif()).observe(document.body, { attributes: true, attributeFilter: ["class"] });
