@@ -3897,3 +3897,10 @@ html.natif-carte-pleine .vue-carte { --natif-haut: calc(env(safe-area-inset-top,
   html:not(.app-natif) body[data-vue="carte"] .barre { display: none; }
   html:not(.app-natif) body[data-vue="carte"]:not(.carte-plein) .vue-carte :is(.terrain-nav, .carte-outils, .legende, .btn-repere, .btn-mesure) { translate: 0 env(safe-area-inset-top, 0px); }
 }
+@media (max-width: 899px) {
+  /* La bande floue sous la barre d'état brouillait le haut de la carte : on la remplace par un léger dégradé net */
+  html:not(.app-natif) body[data-vue="carte"]::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(to bottom, color-mix(in srgb, var(--surface) 70%, transparent), transparent); height: calc(env(safe-area-inset-top, 0px) + 6px); pointer-events: none; }
+  html:not(.app-natif) body[data-vue="carte"].carte-plein::before { display: none; }
+  /* Zoom et logo Plans au-dessus des onglets du bas */
+  html:not(.app-natif) body[data-vue="carte"]:not(.carte-plein) #carte.carte-apple .mk-controls-container { bottom: calc(env(safe-area-inset-bottom, 0px) + 80px); }
+}
