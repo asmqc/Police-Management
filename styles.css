@@ -3858,3 +3858,7 @@ body.nav2 #hr-onglets-vue { display: none !important; }
 .borne.fs-borne b { font-size: 2.4rem; line-height: 1; font-weight: 900; }
 .fs-nom { margin: -4px 0 6px; color: var(--fg-doux); font-size: .88rem; }
 .fs-coord { margin-top: 6px; } .fs-coord .fs-code { font-variant-numeric: tabular-nums; }
+/* Nouvelle présentation (administrateur) : le TS est rouge et s'appelle « TS » partout (semaine, liste, année…) */
+body.nav2 .q.q-X { --q: #F0364F; --qt: transparent; position: relative; }
+body.nav2 .q.q-X::after { content: "TS"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: .78em; font-weight: 900; letter-spacing: -.02em; }
+body.nav2 .chip-grand.q.q-X::after { font-size: .8em; }
