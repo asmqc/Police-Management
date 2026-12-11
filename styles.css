@@ -3904,3 +3904,8 @@ html.natif-carte-pleine .vue-carte { --natif-haut: calc(env(safe-area-inset-top,
   /* Zoom et logo Plans au-dessus des onglets du bas */
   html:not(.app-natif) body[data-vue="carte"]:not(.carte-plein) #carte.carte-apple .mk-controls-container { bottom: calc(env(safe-area-inset-bottom, 0px) + 80px); }
 }
+/* Haut de l'écran net : la barre du haut et la bande sous l'heure / la batterie sont pleines (plus de verre flou
+   qui laissait voir le décor brouillé derrière) */
+html:not([data-style]) .barre, html:not([data-style]) body:not([data-vue="carte"])::before {
+  background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
