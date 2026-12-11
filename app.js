@@ -7556,44 +7556,149 @@ Format :
     toast("Fichier prêt : ouvrez-le pour l'ajouter à votre calendrier");
   });
 
+  // Bandeau décoratif SVG aux couleurs de la saison ou de la fête (mêmes thèmes que le PDF de l'horaire du poste)
+  function bandeauTheme(th, graine, W = 1200, H = 54) {
+    const r = hasardPdf(graine), h = (a, b) => a + r() * (b - a), rgb = (c, o = 1) => `rgba(${c[0]},${c[1]},${c[2]},${o})`;
+    const pts = (arr) => arr.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+    const forme = (base, x, y, sc, rot = 0) => pts(base.map(([a, b]) => [x + (a * Math.cos(rot) - b * Math.sin(rot)) * sc, y + (a * Math.sin(rot) + b * Math.cos(rot)) * sc]));
+    const ERABLE = [[0, -1], [0.12, -0.62], [0.32, -0.72], [0.26, -0.32], [0.62, -0.5], [0.55, -0.32], [0.85, -0.22], [0.62, -0.02], [0.72, 0.14], [0.3, 0.1], [0.34, 0.32], [0.05, 0.22], [0.05, 0.62], [-0.05, 0.62], [-0.05, 0.22], [-0.34, 0.32], [-0.3, 0.1], [-0.72, 0.14], [-0.62, -0.02], [-0.85, -0.22], [-0.55, -0.32], [-0.62, -0.5], [-0.26, -0.32], [-0.32, -0.72], [-0.12, -0.62]];
+    const etoile = (x, y, rr) => pts(Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + (i * Math.PI) / 5, R = i % 2 ? rr * 0.42 : rr; return [x + Math.cos(a) * R, y + Math.sin(a) * R]; }));
+    const coeur = (x, y, sc) => pts(Array.from({ length: 24 }, (_, i) => { const t = (i / 24) * Math.PI * 2; return [x + (16 * Math.sin(t) ** 3) / 17 * sc, y - (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17 * sc]; }));
+    const flocon = (x, y, rr, o) => Array.from({ length: 6 }, (_, i) => { const a = (i * Math.PI) / 3, dx = Math.cos(a) * rr, dy = Math.sin(a) * rr; return `<line x1="${x}" y1="${y}" x2="${(x + dx).toFixed(1)}" y2="${(y + dy).toFixed(1)}"/>`; }).join("").replace(/<line/g, `<line stroke="rgba(255,255,255,${o})" stroke-width="1.2" stroke-linecap="round"`);
+    let d = "";
+    const zone = () => [h(W * 0.28, W - 10), h(6, H - 6)];
+    for (const m of th.motifs) {
+      for (let i = 0; i < 16; i++) {
+        const [x, y] = zone(), o = h(0.25, 0.75);
+        if (m === "flocons") d += flocon(x, y, h(3, 8), o);
+        else if (m === "etoiles" || m === "feux" || m === "confettis") d += `<polygon points="${etoile(x, y, h(2, 5))}" fill="${rgb(th.accent, o)}"/>`;
+        else if (m === "guirlande") { if (i < 1) for (let k = 0; k < 40; k++) { const bx = W * 0.25 + k * (W * 0.75 / 40), by = H - 10 + Math.sin(k * 0.8) * 3; d += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="2.4" fill="${["#E8364E", rgb(th.accent), "#3FBF6E", "#4FA3FF"][k % 4]}"/>`; } }
+        else if (m === "coeurs") d += `<polygon points="${coeur(x, y, h(4, 8))}" fill="${rgb(i % 2 ? th.accent : [255, 255, 255], o)}"/>`;
+        else if (m === "petales" || m === "oeufs") d += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${h(2, 4).toFixed(1)}" ry="${h(1.4, 2.6).toFixed(1)}" transform="rotate(${h(0, 180).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" fill="${rgb(th.accent, o)}"/>`;
+        else if (m === "erables") d += `<polygon points="${forme(ERABLE, x, y, h(5, 10), h(-0.6, 0.6))}" fill="${rgb(th.cle === "canada" ? [255, 255, 255] : [[217, 72, 28], [242, 163, 58], [192, 57, 43]][i % 3], o)}"/>`;
+        else if (m === "lucioles" || m === "soleil") d += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${h(1, 2.2).toFixed(1)}" fill="${rgb([255, 226, 130], o)}"/>`;
+        else if (m === "lune" || m === "chauvesouris" || m === "citrouilles") d += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${h(2, 4).toFixed(1)}" fill="${rgb(th.accent, o)}"/>`;
+        else if (m === "coquelicots") d += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${h(2.5, 4.5).toFixed(1)}" fill="${rgb([214, 36, 46], 0.9)}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.1" fill="#111"/>`;
+        else if (m === "lys") d += `<polygon points="${etoile(x, y, h(3, 6))}" fill="rgba(255,255,255,${o})"/>`;
+      }
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" width="100%" height="100%"><defs><linearGradient id="gb" x1="0" x2="1"><stop offset="0" stop-color="${rgb(th.haut)}"/><stop offset="1" stop-color="${rgb(th.bas)}"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#gb)"/>${d}</svg>`;
+  }
   // Horaire de l'année : les 12 mois sur une page, à imprimer ou à enregistrer en PDF (année affichée dans le calendrier)
+  // Présentation moderne : résumé en chiffres, un mois par carte, couleurs douces, congés vides, TS en rouge.
   $("#hr-annee").addEventListener("click", () => {
     const src = affichee();
     if (!src.config || !src.config.cycle || !src.config.cycle.length) return toast("Configurez d'abord votre rotation : Modifier ma rotation");
     const annee = Number((cal.date || aujourdhuiISO()).slice(0, 4));
-    const COUL = { J: ["#F2B33D", "#1A1204"], S: ["#7B4FC9", "#fff"], N: ["#1F3A64", "#fff"], C: ["#fff", "#999"], V: ["#1E8A55", "#fff"], M: ["#C62F3A", "#fff"], F: ["#0E7C86", "#fff"], T: ["#2467C4", "#fff"], X: ["#C2410C", "#fff"], O: ["#4DB6AC", "#0B2B28"], H: ["#BA68C8", "#fff"], L: ["#8D6E63", "#fff"], B: ["#5C6BC0", "#fff"], E: ["#6D4C41", "#fff"], P: ["#EC407A", "#fff"], D: ["#00897B", "#fff"], A: ["#E65100", "#fff"], Y: ["#546E7A", "#fff"], U: ["#9E9E9E", "#1A1A1A"] };
-    const tot = {}, auj = aujourdhuiISO();
-    const pad = (x) => String(x).padStart(2, "0");
-    let mois = "";
+    // [fond, texte, libellé court]
+    const COUL = { J: ["#F6B93B", "#3A2600"], S: ["#7C5CDB", "#fff"], N: ["#24406E", "#fff"], V: ["#1F9D63", "#fff"], X: ["#E5384F", "#fff", "TS"], F: ["#0E8C96", "#fff"], T: ["#2F6FEB", "#fff"], M: ["#B4232F", "#fff"], O: ["#4DB6AC", "#0B2B28"], H: ["#C163D6", "#fff"], L: ["#8D6E63", "#fff"], B: ["#5C6BC0", "#fff"], E: ["#7A5548", "#fff"], P: ["#EC407A", "#fff"], D: ["#00897B", "#fff"], A: ["#E65100", "#fff"], Y: ["#546E7A", "#fff"], U: ["#9E9E9E", "#1A1A1A"] };
+    const nomCode = (k) => (k === "X" ? "TS" : QUARTS[k] ? QUARTS[k].nom : k);
+    const tot = {}, auj = aujourdhuiISO(), pad = (x) => String(x).padStart(2, "0");
+    let mois = "", travailles = 0;
+    const details = []; // TS et tout ce qui n'est pas jour / soir / nuit, pour la section « Détails »
+    const duree = (d, f) => { if (!d || !f) return ""; const [a, b] = [d, f].map((h) => { const [x, y] = String(h).split(":").map(Number); return x * 60 + (y || 0); }); let n = b - a; if (n <= 0) n += 1440; return `${Math.floor(n / 60)} h${n % 60 ? " " + pad(n % 60) : ""}`; };
     for (let m = 0; m < 12; m++) {
       const premier = new Date(annee, m, 1), nb = new Date(annee, m + 1, 0).getDate();
-      const decal = semaineDimanche ? premier.getDay() : (premier.getDay() + 6) % 7; // même premier jour que le calendrier de l'app
+      const decal = semaineDimanche ? premier.getDay() : (premier.getDay() + 6) % 7;
+      const tm = {};
       let cases = (semaineDimanche ? ["D", "L", "M", "M", "J", "V", "S"] : ["L", "M", "M", "J", "V", "S", "D"]).map((j) => `<i class="js">${j}</i>`).join("") + "<i></i>".repeat(decal);
       for (let d = 1; d <= nb; d++) {
         const iso = `${annee}-${pad(m + 1)}-${pad(d)}`, q = quartDu(iso, src), k = q.code || "";
-        if (k && k !== "C") tot[k] = (tot[k] || 0) + 1;
-        const [bg, fg] = COUL[k] || ["#fff", "#999"];
-        cases += `<i class="j${iso === auj ? " auj" : ""}${q.exception ? " exc" : ""}" style="background:${bg};color:${fg}"><b>${d}</b><span>${k && k !== "C" ? k : ""}</span></i>`;
+        const ts = k !== "X" && ((q.tsps || []).length || (q.plus || []).includes("X"));
+        if (k && k !== "C") { tot[k] = (tot[k] || 0) + 1; tm[k] = (tm[k] || 0) + 1; if (["J", "S", "N", "X"].includes(k)) travailles++; }
+        if (ts) { tot.X = (tot.X || 0) + 1; tm.X = (tm.X || 0) + 1; }
+        const exj = (src.exceptions || {})[iso] || {};
+        if (k && !["J", "S", "N", "C"].includes(k)) {
+          const der = details[details.length - 1];
+          if (k !== "X" && der && der.code === k && der.fin === isoPlus(iso, -1) && !der.heures) der.fin = iso;
+          else details.push({ debut: iso, fin: iso, code: k, nom: k === "X" ? "TS · journée" : nomCode(k), heures: k === "X" && exj.debut ? `${exj.debut} – ${exj.fin}` : "", duree: k === "X" ? duree(exj.debut, exj.fin) : "" });
+        }
+        for (const t of q.tsps || []) if (t.moment !== "plus") details.push({ debut: iso, fin: iso, code: "X", nom: k === "C" ? "TS (jour de congé)" : t.moment === "avant" ? "TS avant le quart" : "TS après le quart", heures: `${t.debut} – ${t.fin}`, duree: duree(t.debut, t.fin) });
+        if (k !== "X" && (q.plus || []).includes("X")) { const i = (exj.plusInfo || {}).X || {}; details.push({ debut: iso, fin: iso, code: "X", nom: k === "C" ? "TS (jour de congé)" : "TS en plus du quart", heures: i.debut ? `${i.debut} – ${i.fin}` : "", duree: duree(i.debut, i.fin) }); }
+        const c = COUL[k];
+        const lib = k === "C" && ts ? "TS" : c ? c[2] || k : "";
+        const cc = c || (k === "C" && ts ? COUL.X : null);
+        const style = cc ? `--f:${cc[0]}` : "";
+        cases += `<i class="j${c || (k === "C" && ts) ? " q" : ""}${iso === auj ? " auj" : ""}"${style ? ` style="${style}"` : ""}><b>${d}</b>${lib ? `<span>${lib}</span>` : ""}${ts && k !== "C" ? `<em>TS</em>` : ""}</i>`;
       }
-      mois += `<section><h2>${esc(premier.toLocaleDateString("fr-CA", { month: "long" }))}</h2><div class="g">${cases}</div></section>`;
+      const res = ["J", "S", "N", "X", "V"].filter((k) => tm[k]).map((k) => `<span style="--c:${COUL[k][0]}">${tm[k]}&nbsp;${k === "X" ? "TS" : k}</span>`).join("");
+      mois += `<section><header><h2>${esc(premier.toLocaleDateString("fr-CA", { month: "long" }))}</h2><div class="mres">${res}</div></header><div class="g">${cases}</div></section>`;
     }
-    const codes = Object.keys(COUL).filter((k) => k !== "C" && tot[k]);
-    const legende = codes.map((k) => `<span><i style="background:${COUL[k][0]};color:${COUL[k][1]}">${k}</i>${esc(QUARTS[k].nom)}${["J", "S", "N"].includes(k) && heuresDe(k, src) ? " (" + esc(heuresDe(k, src)) + ")" : ""} · <b>${tot[k]}</b></span>`).join("");
-    const qui = src === hr || !hr.vue ? enteteDoc() : "";
-    const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Horaire ${annee}</title><style>${STYLE_DOC}
+    const codes = Object.keys(COUL).filter((k) => tot[k]);
+    const cartes = [["J", "Jours"], ["S", "Soirs"], ["N", "Nuits"], ["X", "TS"], ["V", "Vacances"]].filter(([k]) => tot[k])
+      .map(([k, l]) => `<div class="stat" style="--c:${COUL[k][0]}"><b>${tot[k]}</b><span>${l}</span><small>${["J", "S", "N"].includes(k) && heuresDe(k, src) ? esc(heuresDe(k, src)) : "jours"}</small></div>`).join("");
+    const legende = codes.map((k) => `<span><i style="--f:${COUL[k][0]}">${COUL[k][2] || k}</i>${esc(nomCode(k))}</span>`).join("")
+      + `<span><i class="vide"></i>Congé</span><span><i class="vide aujl"></i>Aujourd'hui</span>`;
+    const jm = (iso) => new Date(iso + "T12:00").toLocaleDateString("fr-CA", { day: "numeric", month: "short" }).replace(".", "");
+    let moisCourant = "";
+    const lignesDet = details.map((d) => {
+      const mo = new Date(d.debut + "T12:00").toLocaleDateString("fr-CA", { month: "long" });
+      const titreMois = mo !== moisCourant ? ((moisCourant = mo), `<h3>${esc(mo)}</h3>`) : "";
+      const nbj = Math.round((new Date(d.fin) - new Date(d.debut)) / 864e5) + 1;
+      const quand = d.fin === d.debut ? jm(d.debut) : d.fin.slice(0, 7) === d.debut.slice(0, 7) ? `${+d.debut.slice(8)}–${jm(d.fin)}` : `${jm(d.debut)} – ${jm(d.fin)}`;
+      const c = COUL[d.code] || ["#8A94A8", "#fff"];
+      return `${titreMois}<div class="det" style="--f:${c[0]}"><span class="d-date">${esc(quand)}</span><span class="d-quoi">${esc(d.nom)}${d.heures ? `<small>${esc(d.heures)}</small>` : ""}</span><span class="d-val">${d.duree ? esc(d.duree) : nbj > 1 ? `${nbj} j` : "1 j"}</span></div>`;
+    }).join("");
+    const totTs = details.filter((d) => d.code === "X").reduce((t, d) => { const m2 = /(\d+) h(?: (\d+))?/.exec(d.duree || ""); return t + (m2 ? +m2[1] * 60 + (+m2[2] || 0) : 0); }, 0);
+    const panneau = `<aside class="details"><h2>Détails</h2><p class="det-sous">Temps supplémentaire, vacances et autres journées</p>${totTs ? `<div class="det-total"><span>Total TS</span><b>${Math.floor(totTs / 60)} h${totTs % 60 ? " " + pad(totTs % 60) : ""}</b></div>` : ""}${lignesDet || `<p class="det-vide">Aucun TS ni congé particulier cette année.</p>`}</aside>`;
+    const p = etat.profil || {}, qui = src === hr || !hr.vue ? esc([[p.grade, p.nom_complet].filter(Boolean).join(" "), p.matricule ? "Matricule " + p.matricule : "", p.unite, p.corps_police].filter(Boolean).join(" · ")) : esc(hr.vue && hr.vue.nom || "");
+    const base = location.origin;
+    const th = themePdf(aujourdhuiISO()); // la thématique du moment, comme le décor du site
+    const acc = `rgb(${th.haut.join(",")})`, accVif = `rgb(${th.accent.join(",")})`;
+    const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Horaire ${annee}</title><style>
+      @font-face{font-family:O;src:url(${base}/assets/polices/pdf/Overpass-Regular.ttf)}@font-face{font-family:O;font-weight:600;src:url(${base}/assets/polices/pdf/Overpass-SemiBold.ttf)}@font-face{font-family:O;font-weight:800;src:url(${base}/assets/polices/pdf/Overpass-ExtraBold.ttf)}
       @page{size:letter landscape;margin:9mm}
-      h1{font-size:22px}.mois{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 14px}
-      section h2{margin:6px 0 4px;font-size:13px;text-transform:capitalize}
-      .g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}.g i{font-style:normal;display:flex;flex-direction:column;align-items:center;justify-content:center;height:21px;border-radius:3px;font-size:9px;line-height:1.05}
-      .g i.js{height:13px;font-weight:700;color:#666;background:none}.g i.j{border:1px solid #ddd}.g i.j b{font-size:10px}.g i.j span{font-size:8px;font-weight:700}
-      .g i.exc{outline:2px solid #111;outline-offset:-2px}.g i.auj{box-shadow:inset 0 0 0 2px #E11D2E}
-      .leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 0;font-size:11px}.leg i{font-style:normal;display:inline-grid;place-items:center;width:18px;height:16px;border-radius:3px;margin-right:5px;font-size:9px;font-weight:700}
-      *{-webkit-print-color-adjust:exact;print-color-adjust:exact}@media print{body{margin:0}h1{font-size:18px}.pied{margin-top:6px}}</style></head><body>
-      <h1>Horaire ${annee}</h1>${qui}
+      *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      body{margin:0;padding:28px 30px;font:12.5px/1.4 O,system-ui,Segoe UI,Roboto,Arial,sans-serif;color:#0F1B33;background:#fff}
+      .bande{position:relative;height:46px;border-radius:10px;overflow:hidden;margin-bottom:16px}.bande svg{position:absolute;inset:0}
+      .bande span{position:absolute;left:16px;top:50%;transform:translateY(-50%);color:#fff;font-weight:800;font-size:14px;letter-spacing:.04em;text-shadow:0 1px 6px rgba(0,0,0,.35)}
+      .tete{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding-bottom:12px;border-bottom:2px solid ${acc}}
+      .marque b{color:${acc} !important}.imprimer{background:${acc} !important;border-color:${acc} !important}
+      h2{color:${acc}}
+      .tete h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.01em;line-height:1}.tete p{margin:6px 0 0;color:#5B6680;font-size:12.5px}
+      .marque{font-size:10px;letter-spacing:.22em;color:#5B6680;text-align:right;line-height:1.3}.marque b{display:block;color:#0F1B33;font-weight:800}
+      .stats{display:flex;margin:14px 0 4px;border-bottom:1px solid #E6E9F0}
+      .stat{flex:1;padding:4px 16px 12px;border-left:1px solid #E6E9F0}.stat:first-child{border-left:0;padding-left:0}
+      .stat b{display:block;font-size:26px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+      .stat span{display:inline-block;font-size:12px;font-weight:700;padding-bottom:2px;border-bottom:3px solid var(--c)}.stat small{display:block;margin-top:3px;font-size:10.5px;color:#7A859C}
+      .imprimer{margin:14px 0 4px;padding:9px 16px;font:700 12.5px O,system-ui;border:1px solid #0F1B33;border-radius:8px;background:#0F1B33;color:#fff;cursor:pointer}
+      .corps{display:grid;grid-template-columns:1fr;gap:22px;margin-top:16px;align-items:start}
+      @media (min-width:900px){.corps{grid-template-columns:minmax(0,1fr) 270px}}
+      .mois{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:18px 22px}
+      section{break-inside:avoid}
+      section header{display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding-bottom:5px;margin-bottom:6px;border-bottom:1px solid #E6E9F0}
+      h2{margin:0;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+      .mres{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}.mres span{font-size:9.5px;font-weight:700;color:#5B6680;white-space:nowrap}.mres span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--c);margin-right:3px;vertical-align:1px}
+      .g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+      .g i{position:relative;font-style:normal;display:flex;flex-direction:column;align-items:center;justify-content:center;height:25px;border-radius:4px;line-height:1}
+      .g i.js{height:14px;font-size:9px;font-weight:700;color:#9AA3B5}
+      .g i.j{color:#A3ACBD}.g i.j b{font-size:10.5px;font-weight:600}
+      .g i.q{background:color-mix(in srgb,var(--f) 16%,#fff);color:#0F1B33;box-shadow:inset 0 -2px 0 var(--f)}.g i.q b{font-weight:800}
+      .g i.j span{font-size:7.5px;font-weight:800;margin-top:2px;color:var(--f);letter-spacing:.02em}
+      .g i.j em{position:absolute;right:-1px;top:-3px;font-style:normal;font-size:6.5px;font-weight:900;background:#E5384F;color:#fff;border-radius:2px;padding:0 2px;line-height:1.35}
+      .g i.auj{outline:1.5px solid #0F1B33;outline-offset:1px}
+      .leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:18px 0 0;padding-top:10px;border-top:1px solid #E6E9F0;font-size:11px;color:#3A4660}
+      .leg i{font-style:normal;display:inline-grid;place-items:center;min-width:20px;height:15px;padding:0 3px;border-radius:3px;margin-right:6px;font-size:8px;font-weight:900;vertical-align:-3px;color:var(--f);background:color-mix(in srgb,var(--f) 16%,#fff);box-shadow:inset 0 -2px 0 var(--f)}
+      .leg i.vide{background:#fff;box-shadow:inset 0 0 0 1px #DDE2EC}.leg i.aujl{box-shadow:none;outline:1.5px solid #0F1B33}
+      .details h2{font-size:12px}.det-sous{margin:4px 0 8px;font-size:10.5px;color:#7A859C}
+      .det-total{display:flex;justify-content:space-between;align-items:baseline;padding:8px 10px;margin-bottom:6px;border-radius:6px;background:#FDECEE;color:#B4232F;font-weight:700;font-size:11.5px}.det-total b{font-size:16px}
+      .details h3{margin:10px 0 3px;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:#9AA3B5}
+      .det{display:grid;grid-template-columns:minmax(64px,auto) 1fr auto;gap:8px;align-items:baseline;padding:5px 0 5px 8px;border-top:1px solid #F0F2F6;font-size:11.5px;border-left:3px solid var(--f)}
+      .d-date{font-weight:800;white-space:nowrap}.d-quoi small{display:block;color:#7A859C;font-size:10px}.d-val{font-weight:700;color:#3A4660;font-variant-numeric:tabular-nums;white-space:nowrap}
+      .det-vide{color:#7A859C;font-size:11.5px}
+      .pied{margin:16px 0 0;font-size:9.5px;color:#8A94A8}
+      @media print{body{padding:0}.imprimer{display:none}.bande{height:30px;margin-bottom:8px;border-radius:6px}.bande span{font-size:11px}.tete h1{font-size:24px}.stats{margin-top:8px}.stat{padding:2px 12px 8px}.stat b{font-size:20px}
+        .corps{grid-template-columns:minmax(0,1fr) 200px;gap:14px;margin-top:10px}.mois{grid-template-columns:repeat(4,1fr);gap:10px 14px}
+        .g i{height:18px}.g i.js{height:11px;font-size:7.5px}.g i.j b{font-size:9px}.g i.j span{font-size:6px;margin-top:1px}h2{font-size:10px}.mres span{font-size:7.5px}.mres{gap:4px}
+        section header{padding-bottom:3px;margin-bottom:4px}.leg{margin-top:8px;padding-top:6px;font-size:9.5px}
+        .det{font-size:9px;padding:2px 0 2px 6px;grid-template-columns:minmax(46px,auto) 1fr auto;gap:5px}.d-quoi small{font-size:8px}.details h3{margin:5px 0 2px;font-size:7.5px}.det-total{padding:4px 8px;font-size:9.5px}.det-total b{font-size:12px}.pied{margin-top:8px;font-size:8px}}
+      </style></head><body>
+      <div class="bande">${bandeauTheme(th, annee + th.cle)}<span>${esc(th.voeu)}</span></div>
+      <header class="tete"><div><h1>Horaire ${annee}</h1><p>${qui}</p></div><div class="marque">POLICE<b>MANAGEMENT</b></div></header>
+      <div class="stats">${cartes}</div>
       <button class="imprimer" onclick="print()">Imprimer ou enregistrer en PDF</button>
-      <div class="mois">${mois}</div>
-      <div class="leg">${legende}<span><i style="outline:2px solid #111;outline-offset:-2px"></i>Journée modifiée</span></div>
-      <p class="pied">Police Management · Imprimé le ${esc(new Date().toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" }))}. Les journées à venir suivent votre rotation; l'horaire officiel de votre organisation fait foi.</p>
+      <div class="corps"><div><div class="mois">${mois}</div><div class="leg">${legende}</div></div>${panneau}</div>
+      <p class="pied">Police Management · Imprimé le ${esc(new Date().toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" }))} · ${travailles} journées de travail. Les journées à venir suivent votre rotation; l'horaire officiel de votre organisation fait foi.</p>
       </body></html>`;
     ouvrirDocument(html, `horaire-${annee}.html`);
   });
