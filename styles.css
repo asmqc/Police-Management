@@ -3930,3 +3930,25 @@ body:not(.est-admin) [data-poste="ts"], body:not(.est-admin) [data-hr-vue="ts"] 
 .ios-seul-ico { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent, #2563eb) 14%, transparent); color: var(--accent, #2563eb); margin-bottom: 6px; }
 .ios-seul-ico svg { width: 28px; height: 28px; }
 .ios-seul-avis p { margin: 0; }
+/* Alertes de sécurité (administrateur) */
+.sec-bandeau { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin: 0 0 14px; padding: 14px 16px; border-radius: 18px; border: 1.5px solid color-mix(in srgb, var(--rouge) 45%, transparent); background: color-mix(in srgb, var(--rouge) 10%, var(--surface)); color: inherit; font: inherit; cursor: pointer; }
+.sec-bandeau[hidden] { display: none; }
+.sec-bandeau .sec-ico { font-size: 1.5rem; }
+.sec-bandeau span:not(.sec-ico) { flex: 1; display: grid; gap: 2px; }
+.sec-bandeau b { color: var(--rouge); }
+.sec-bandeau small { color: var(--fg-doux); }
+.sec-bandeau i { font-style: normal; font-size: 1.4rem; color: var(--fg-doux); }
+.adm-alertes { margin: 0 0 18px; padding: 16px; border-radius: 20px; background: var(--surface); border: 1.5px solid color-mix(in srgb, var(--rouge) 35%, transparent); display: grid; gap: 10px; }
+.adm-alertes[hidden] { display: none; }
+.sec-tete { display: flex; align-items: center; gap: 8px; font-size: 1.05rem; }
+.sec-nb { background: var(--rouge); color: #fff; border-radius: 999px; min-width: 24px; height: 24px; display: grid; place-items: center; font-size: .8rem; font-weight: 700; padding: 0 7px; }
+.sec-ligne { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: start; padding: 12px 0; border-top: 1px solid var(--ligne); }
+.sec-ligne .sec-type { font-size: 1.4rem; line-height: 1.2; }
+.sec-txt { display: grid; gap: 2px; min-width: 0; }
+.sec-txt span { font-weight: 600; }
+.sec-txt small { color: var(--fg-doux); }
+.sec-txt em { color: var(--rouge); font-style: normal; font-weight: 600; }
+.sec-actions { grid-column: 2; display: flex; gap: 8px; flex-wrap: wrap; }
+.sec-actions button { padding: 8px 14px; font-size: .9rem; }
+.sec-faites summary { cursor: pointer; color: var(--fg-doux); padding: 6px 0; }
+.sec-faites .sec-ligne { opacity: .75; }

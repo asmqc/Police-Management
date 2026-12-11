@@ -2957,6 +2957,7 @@ Question : ${question}
   $$("#pop-rabais a").forEach((x) => x.addEventListener("click", () => setTimeout(fermerPopRabais, 300)));
   $("#pop-rabais").addEventListener("click", (e) => { if (e.target.id === "pop-rabais") fermerPopRabais(); });
   async function initAccueil() {
+    majBandeauSecurite();
     majParrainage();
     if (!planifierPopInstaller()) planifierPopRabais(); // une seule fenêtre à la fois
     const p = etat.profil;
@@ -12520,8 +12521,70 @@ Format :
   const NOM_STATUT = { en_attente: "En attente", approuve: "Approuvé", refuse: "Refusé", bloque: "Bloqué" };
 
   let rappelsAdmin = new Map(); // rappels de confirmation déjà envoyés (date, nombre)
+  /* ---------------- Alertes de sécurité (administrateur) ----------------
+     Mot de passe ou courriel changé, nouvel appareil, connexions depuis plusieurs endroits. Rien n'est bloqué
+     automatiquement : l'administrateur vérifie, puis bloque le compte (toutes ses sessions sont fermées) ou marque « C'est correct ». */
+  const SEC_TYPES = {
+    mot_de_passe: { t: "Mot de passe changé", i: "🔑" },
+    courriel: { t: "Courriel changé", i: "✉️" },
+    nouvel_appareil: { t: "Nouvel appareil", i: "📱" },
+    connexions_rapides: { t: "Plusieurs endroits", i: "🌐" },
+  };
+  async function chargerAlertesSecurite() {
+    if (!estAdmin()) return [];
+    const { data, error } = await sb.rpc("alertes_securite_liste");
+    if (error) return [];
+    return data || [];
+  }
+  async function majBandeauSecurite() {
+    const b = $("#ac-securite"); if (!b) return;
+    if (!estAdmin()) { b.hidden = true; return; }
+    const l = (await chargerAlertesSecurite()).filter((a) => !a.traitee_le);
+    b.hidden = !l.length;
+    if (l.length) b.innerHTML = `<span class="sec-ico" aria-hidden="true">🚨</span><span><b>${l.length} alerte${l.length > 1 ? "s" : ""} de sécurité à vérifier</b><small>${esc(SEC_TYPES[l[0].type]?.t || "")} · ${esc([l[0].grade, l[0].nom].filter(Boolean).join(" "))}</small></span><i>›</i>`;
+  }
+  $("#ac-securite").addEventListener("click", () => afficherVue("admin"));
+  async function rendreAlertesSecurite() {
+    const z = $("#adm-alertes"); if (!z) return;
+    const l = await chargerAlertesSecurite();
+    const ouvertes = l.filter((a) => !a.traitee_le), faites = l.filter((a) => a.traitee_le).slice(0, 5);
+    z.hidden = !l.length;
+    if (!l.length) return;
+    const quand = (t) => new Date(t).toLocaleString("fr-CA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const ligne = (a, ouverte) => `<div class="sec-ligne${ouverte ? " ouverte" : ""}">
+      <span class="sec-type">${SEC_TYPES[a.type]?.i || "⚠️"}</span>
+      <div class="sec-txt"><b>${esc(SEC_TYPES[a.type]?.t || a.type)}</b><span>${esc([a.grade, a.nom].filter(Boolean).join(" ") || "Membre")}${a.corps ? " · " + esc(a.corps) : ""}</span>
+        <small>${a.details ? esc(a.details) + " · " : ""}${quand(a.cree_le)}${a.statut === "bloque" ? " · <em>compte bloqué</em>" : ""}${!ouverte ? ` · ${a.action === "bloque" ? "bloqué" : "vérifié"}` : ""}</small></div>
+      ${ouverte ? `<div class="sec-actions">
+        <button type="button" class="btn-secondaire" data-sec-ok="${a.id}">C'est correct</button>
+        ${a.statut === "bloque" ? `<button type="button" class="btn-secondaire" data-sec-fiche="${a.user_id}">Fiche</button>` : `<button type="button" class="btn-danger" data-sec-bloquer="${a.id}" data-u="${a.user_id}">Bloquer</button>`}
+      </div>` : ""}</div>`;
+    z.innerHTML = `<div class="sec-tete"><b>🚨 Alertes de sécurité</b>${ouvertes.length ? `<span class="sec-nb">${ouvertes.length}</span>` : ""}</div>
+      ${ouvertes.length ? ouvertes.map((a) => ligne(a, true)).join("") : `<p class="aide">Rien à vérifier.</p>`}
+      ${faites.length ? `<details class="sec-faites"><summary>Déjà vérifiées</summary>${faites.map((a) => ligne(a, false)).join("")}</details>` : ""}
+      <p class="aide">Rien n'est bloqué automatiquement. « Bloquer » déconnecte tout de suite tous les appareils du compte. Débloquez-le dans sa fiche quand vous avez confirmé avec la personne (au besoin, donnez-lui un mot de passe temporaire).</p>`;
+    $$("[data-sec-ok]", z).forEach((b) => b.addEventListener("click", async () => {
+      b.disabled = true;
+      const { error } = await sb.rpc("alerte_securite_traiter", { p_id: b.dataset.secOk, p_action: "correct" });
+      if (error) { b.disabled = false; return toast(traduireErreur(error)); }
+      rendreAlertesSecurite(); majBandeauSecurite();
+    }));
+    $$("[data-sec-fiche]", z).forEach((b) => b.addEventListener("click", () => ouvrirFiche(b.dataset.secFiche)));
+    $$("[data-sec-bloquer]", z).forEach((b) => b.addEventListener("click", async () => {
+      if (b.dataset.confirme !== "1") { b.dataset.confirme = "1"; b.textContent = "Confirmer le blocage"; setTimeout(() => { if (b.isConnected) { b.dataset.confirme = ""; b.textContent = "Bloquer"; } }, 5000); return; }
+      b.disabled = true;
+      try {
+        await actionCompte({ action: "bloquer", id: b.dataset.u });
+        await sb.rpc("alerte_securite_traiter", { p_id: b.dataset.secBloquer, p_action: "bloque" });
+        toast("Compte bloqué et déconnecté partout");
+        rendreAlertesSecurite(); majBandeauSecurite(); initAdmin();
+      } catch (err) { b.disabled = false; toast(traduireErreur(err)); }
+    }));
+  }
+
   async function initAdmin() {
     if (!etat.profil || etat.profil.role !== "admin") return;
+    rendreAlertesSecurite();
     const el = $("#admin-liste");
     const { data, error } = await sb.rpc("admin_comptes");
     if (error) { el.innerHTML = `<p class="vide">${esc(traduireErreur(error))}</p>`; return; }
