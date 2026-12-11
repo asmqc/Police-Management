@@ -1592,7 +1592,8 @@ Question : ${question}
     if (nom === "messages") nom = FEUILLE_OFFERTE ? "feuille" : "forum"; // messagerie retirée le 13 novembre 2026
     if (nom === "feuille" && !FEUILLE_OFFERTE) nom = "fonctions"; // feuille de poste retirée pour le moment
     if (nom === "paie") { ouvrirPaie(); return; }
-    if (VUES_IOS_SEUL.includes(nom) && !surAppIOS()) { toast("Offert seulement dans l'app iPhone et iPad, pour garder vos données sur l'appareil."); nom = "accueil"; }
+    // Sur le web : la page s'ouvre, mais affiche seulement « Uniquement disponible sur l'app iOS »
+    if (VUES_IOS_SEUL.includes(nom)) { const sv = $("#vue-" + nom); if (sv) sv.classList.toggle("ios-seul", !surAppIOS()); }
     if (nom === "horaire" && !etat.versPaie && hr.onglet === "stats" && stats.contexte === "paie" && etat.vue !== "horaire") { hr.onglet = "calendrier"; stats.contexte = "horaire"; }
     if (nom !== "compte" && nom !== etat.vue) etat.vueAvant = nom;
     etat.vue = nom;
@@ -1607,7 +1608,7 @@ Question : ${question}
     if (nom !== "admin") compterSection(nom === "horaire" && hr.onglet === "stats" && stats.contexte === "paie" ? "paie" : nom);
     if (nom === "csr") initCsr();
     if (nom === "constats") initConstats();
-    if (nom === "statscsr") initStatsCsr();
+    if (nom === "statscsr" && surAppIOS()) initStatsCsr();
     if (nom === "carte") {
       // Leaflet est chargé seulement quand la carte sert (premier affichage plus rapide)
       if (!etat.carte && !etat.placer) etat.placer = (...args) => { etat.placerAttente = args; };
@@ -2805,7 +2806,8 @@ Question : ${question}
     apropos: { t: "À propos", s: "Version et mises à jour", i: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>' },
     soutien: { t: "Bien-être", s: "Aide gratuite et confidentielle", i: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>' },
   };
-  const raccOffert = (k) => { if (k === "feuille" && !FEUILLE_OFFERTE) return false; if (VUES_IOS_SEUL.includes(k) && !surAppIOS()) return false; const r = RACC_ACCUEIL[k]; return !!r && (!r.sq || estSQ()) && (!r.poste || estSQ() || estAdmin()) && (!r.admin || estAdmin()) && (!r.conv || accesConvention()); };
+  if (!surAppIOS()) for (const k of VUES_IOS_SEUL) RACC_ACCUEIL[k].s = "Uniquement disponible sur l'app iOS";
+  const raccOffert = (k) => { if (k === "feuille" && !FEUILLE_OFFERTE) return false; const r = RACC_ACCUEIL[k]; return !!r && (!r.sq || estSQ()) && (!r.poste || estSQ() || estAdmin()) && (!r.admin || estAdmin()) && (!r.conv || accesConvention()); };
   // Onglet « Fonctionnalités » de l'accueil : tous les outils, regroupés
   const GROUPES_FONCTIONS = [
     ["Pour moi", ["entreprises", "soutien"]],

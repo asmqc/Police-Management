@@ -3922,3 +3922,11 @@ body.nav2 .sous-nav, body.nav2 #vue-horaire.ctx-paie .stats-mode { display: none
 /* TS du poste : bêta, administrateur seulement */
 body:not(.est-admin) [data-poste="ts"], body:not(.est-admin) [data-hr-vue="ts"] { display: none !important; }
 #vue-statscsr.sc-verrouille > .panneau:not(#sc-verrou), #vue-statscsr.sc-verrouille > .ct-pied { display: none !important; }
+/* Historique des constats et Statistiques CSR sur le web : seulement l'avis « app iOS » */
+.ios-seul-avis { display: none; }
+.vue.ios-seul > :not(.vue-tete):not(.ios-seul-avis) { display: none !important; }
+.vue.ios-seul .vue-tete .ref { display: none; }
+.vue.ios-seul .ios-seul-avis { display: grid; justify-items: center; text-align: center; gap: 6px; padding: 28px 22px; }
+.ios-seul-ico { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent, #2563eb) 14%, transparent); color: var(--accent, #2563eb); margin-bottom: 6px; }
+.ios-seul-ico svg { width: 28px; height: 28px; }
+.ios-seul-avis p { margin: 0; }
