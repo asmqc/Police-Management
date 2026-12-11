@@ -3862,3 +3862,8 @@ body.nav2 #hr-onglets-vue { display: none !important; }
 body.nav2 .q.q-X { --q: #F0364F; --qt: transparent; position: relative; }
 body.nav2 .q.q-X::after { content: "TS"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: .78em; font-weight: 900; letter-spacing: -.02em; }
 body.nav2 .chip-grand.q.q-X::after { font-size: .8em; }
+/* Père Noël en traîneau (saison.js) : passe derrière le contenu, de temps en temps */
+.pere-noel { position: fixed; left: 0; z-index: -1; pointer-events: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,.18)); will-change: transform; }
+.pere-noel svg { display: block; width: 100%; height: auto; }
+:root[data-theme="dark"] .pere-noel { filter: drop-shadow(0 0 10px rgba(255,231,160,.35)); }
+html[data-style="nuit"] .pere-noel { display: none; }

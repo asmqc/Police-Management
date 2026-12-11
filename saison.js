@@ -138,6 +138,7 @@
 
   function init() {
     maj();
+    planifierTraineau(true);
     let minut;
     addEventListener("resize", () => { clearTimeout(minut); minut = setTimeout(() => { if (actif) { dimensionner(); peupler(); } }, 200); });
     document.addEventListener("visibilitychange", maj);
@@ -146,7 +147,55 @@
     new MutationObserver(() => setTimeout(maj, 50)).observe(document.documentElement, { attributes: true, attributeFilter: ["data-style", "data-theme"] });
     matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => setTimeout(maj, 50));
   }
+  /* Père Noël en traîneau : passe de temps en temps, au hasard, derrière le contenu (Temps des Fêtes seulement) */
+  const TRAINEAU = `<svg viewBox="0 0 320 90" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <g class="tr-scintille" fill="#FFE7A0">${Array.from({ length: 14 }, (_, i) => `<circle cx="${300 - i * 9 + (i % 2) * 3}" cy="${58 + Math.sin(i) * 6}" r="${(1.8 - i * 0.1).toFixed(2)}" opacity="${(0.9 - i * 0.06).toFixed(2)}"/>`).join("")}</g>
+    <g class="tr-rennes" fill="#7A4A2B" stroke="#7A4A2B" stroke-width="2.2" stroke-linecap="round">
+      ${[0, 38, 76].map((x) => `<g transform="translate(${x + 52} ${x === 38 ? -3 : 0}) scale(-1 1)"><ellipse cx="22" cy="40" rx="15" ry="6.5"/><path d="M33 36 L41 27" fill="none"/><ellipse cx="43" cy="25" rx="5" ry="3.6"/><path d="M42 22 L40 13 M40 17 L35 14 M44 22 L47 13 M46 17 L51 15" fill="none" stroke-width="1.6"/><path d="M12 45 L6 54 M18 46 L16 56 M28 46 L32 55 M33 44 L40 52" fill="none" stroke-width="2"/><path d="M8 38 L3 36" fill="none" stroke-width="2"/>${x === 0 ? '<circle cx="47.5" cy="25.5" r="2.2" fill="#E23B3B" stroke="none"/>' : ""}</g>`).join("")}
+    </g>
+    <path d="M60 38 C 110 44, 150 46, 182 50" fill="none" stroke="#C8A35A" stroke-width="1.4"/>
+    <g class="tr-traineau">
+      <path d="M 254 66 Q 260 66 260 60 L 192 60 Q 180 60 176 50 L 170 50 Q 174 70 196 70 L 250 70 Q 256 70 254 66 Z" fill="#C9A227"/>
+      <path d="M186 60 L 186 44 Q 186 38 194 38 L 232 38 Q 246 38 246 50 L 246 60 Z" fill="#C8102E"/>
+      <path d="M186 46 L 246 46" stroke="#F3D36B" stroke-width="2"/>
+      <rect x="224" y="24" width="18" height="16" rx="3" fill="#2E7D4F"/><rect x="231" y="24" width="4" height="16" fill="#F3D36B"/>
+      <circle cx="204" cy="26" r="9" fill="#C8102E"/>
+      <circle cx="204" cy="17" r="6" fill="#F5D0B5"/>
+      <path d="M197 15 Q 204 2 214 8 L 210 14 Z" fill="#C8102E"/><circle cx="214" cy="8" r="2.4" fill="#fff"/>
+      <path d="M198 14 L 210 14" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+      <path d="M199 20 Q 204 30 209 20 Z" fill="#fff"/>
+      <path d="M196 30 L 184 34" stroke="#C8102E" stroke-width="4" stroke-linecap="round"/>
+    </g>
+  </svg>`;
+  let minuteurTraineau = 0;
+  function passerTraineau() {
+    if (!actif || saison !== "noel" || document.hidden || !voulu()) return;
+    const el = document.createElement("div");
+    el.className = "pere-noel"; el.setAttribute("aria-hidden", "true");
+    el.innerHTML = TRAINEAU;
+    const versDroite = Math.random() < 0.5, haut = 8 + Math.random() * 38, duree = 11000 + Math.random() * 5000, largeur = Math.min(320, innerWidth * 0.6);
+    el.style.top = haut + "vh"; el.style.width = largeur + "px";
+    // le dessin avance vers la gauche (rennes devant) : on le retourne quand il va vers la droite
+    document.body.prepend(el);
+    const depart = versDroite ? -largeur - 20 : innerWidth + 20, arrivee = versDroite ? innerWidth + 20 : -largeur - 20, montee = -(20 + Math.random() * 60);
+    const a = el.animate([
+      { transform: `translate(${depart}px, 0) ${versDroite ? "scaleX(-1)" : ""}`, opacity: 0 },
+      { opacity: clair ? 0.9 : 1, offset: 0.08 },
+      { transform: `translate(${(depart + arrivee) / 2}px, ${montee / 2}px) ${versDroite ? "scaleX(-1)" : ""}`, offset: 0.5 },
+      { opacity: clair ? 0.9 : 1, offset: 0.92 },
+      { transform: `translate(${arrivee}px, ${montee}px) ${versDroite ? "scaleX(-1)" : ""}`, opacity: 0 },
+    ], { duration: duree, easing: "linear" });
+    a.onfinish = a.oncancel = () => el.remove();
+  }
+  function planifierTraineau(premier) {
+    clearTimeout(minuteurTraineau);
+    // première fois entre 30 s et 2 min, ensuite toutes les 3 à 9 minutes environ
+    const delai = premier ? 30000 + Math.random() * 90000 : 180000 + Math.random() * 360000;
+    minuteurTraineau = setTimeout(() => { passerTraineau(); planifierTraineau(false); }, delai);
+  }
   window.pmSaison = {
+    traineau: () => { const v = actif; actif = true; const s0 = saison; saison = "noel"; passerTraineau(); saison = s0; actif = v; }, // essai
+
     nom: () => saisonDu(new Date()),
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
