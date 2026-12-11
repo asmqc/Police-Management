@@ -816,7 +816,7 @@
   });
 
   /* ---------------- Loi 25 : consentement, nouveautés ---------------- */
-  const VERSION_POLITIQUE = "2026.12.04";
+  const VERSION_POLITIQUE = "2026.12.11";
   $("#consent-ok").addEventListener("click", async () => {
     const { error } = await sb.rpc("accepter_politique", { p_version: VERSION_POLITIQUE });
     if (error) return toast(traduireErreur(error));
@@ -9672,7 +9672,7 @@ Format :
   function ficheSimple(f, res, titre, lignes, rep) {
     // Coordonnées inversées (longitude, latitude), comme demandé pour la billetterie
     const bera = `${res.lon.toFixed(6)}, ${res.lat.toFixed(6)}`;
-    lignes = [...lignes, ["BERA", `<span class="ref">${esc(bera)}</span> <button class="lien" data-copier-code="${esc(bera)}">Copier</button>`]];
+    lignes = [...lignes, ["Rapport d'accident", `<span class="ref">${esc(bera)}</span> <button class="lien" data-copier-code="${esc(bera)}">Copier</button>`]];
     let tete = `<h4 class="fs-titre">${esc(titre || "Ce point")}</h4>`, resume = "";
     if (res.borne && (res.autoroutier || res.borne.d <= 400)) {
       const [no, , dir] = res.borne.r, nr = nomRoute(no, rep), k = Math.round(res.borne.kmEstime * 10) / 10;
@@ -9688,7 +9688,7 @@ Format :
     f.innerHTML = `<button class="btn-icone fermer" aria-label="Fermer">✕</button>${tete}
       ${corps ? `<div class="fs-corps"><i style="background:${corps.c}"></i><span>${esc(corps.nom)}${corps.poste ? ` · ${esc(corps.poste)}` : ""}</span></div>` : `<div class="fs-corps"><span>Hors des territoires connus</span></div>`}
       ${muni ? `<div class="fs-muni"><span>${esc(muni.nom)}</span>${muni.code ? `<button type="button" class="fs-code" data-copier-code="${esc(muni.code)}">${esc(muni.code)} · copier</button>` : ""}</div>` : ""}
-      <div class="fs-muni fs-coord"><span>BERA</span><button type="button" class="fs-code" data-copier-code="${esc(bera)}">${esc(bera)} · copier</button></div>
+      <div class="fs-muni fs-coord"><span>Rapport d'accident</span><button type="button" class="fs-code" data-copier-code="${esc(bera)}">${esc(bera)} · copier</button></div>
       <div class="fs-actions"><button type="button" class="fs-btn fort" data-fs-aller>Y aller</button><button type="button" class="fs-btn" data-fs-copier>Copier</button><button type="button" class="fs-btn" data-fs-partager>Partager</button></div>
       <div class="fs-aller" hidden><a href="https://maps.apple.com/?daddr=${ll}&dirflg=d" target="_blank" rel="noopener">Plans</a><a href="https://www.google.com/maps/dir/?api=1&destination=${ll}" target="_blank" rel="noopener">Google Maps</a><a href="https://waze.com/ul?ll=${ll}&navigate=yes" target="_blank" rel="noopener">Waze</a></div>
       <details class="fs-details"><summary>Plus de détails</summary>${lignes.map(([a2, b]) => `<div class="ligne-info"><span>${a2}</span><span>${b}</span></div>`).join("")}</details>`;
