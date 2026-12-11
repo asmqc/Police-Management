@@ -9651,7 +9651,7 @@ Format :
     }).catch((e) => toast(e.message));
 
     charger("sq_autoroutier.geojson").then((fc) => {
-      etat.couches.aut = L.geoJSON(fc, { renderer: rendu, interactive: false, style: { color: "#F2B33D", weight: 4, opacity: 0.85 } });
+      etat.couches.aut = L.geoJSON(fc, { renderer: rendu, interactive: false, style: { color: "#F2B33D", weight: 3, opacity: 0.7 } });
       if ($("#c-aut").checked) etat.couches.aut.addTo(carte);
     }).catch(() => {});
 
@@ -9706,6 +9706,15 @@ Format :
       } catch { toast("Les caméras seront offertes après la prochaine mise à jour des données"); }
     };
 
+    // Les caméras s'affichent seulement quand on est assez proche (sinon des centaines d'icônes se chevauchent)
+    let camAff = false;
+    const majCameras = () => {
+      const voulu = $("#c-cam").checked && carte.getZoom() >= 11;
+      if (voulu && !camAff) { chargerCameras(); etat.couches.cam.addTo(carte); camAff = true; }
+      else if (!voulu && camAff) { carte.removeLayer(etat.couches.cam); camAff = false; }
+      if ($("#c-cam").checked && carte.getZoom() < 11 && !majCameras.avisé) { majCameras.avisé = true; toast("Approchez la carte pour voir les caméras"); }
+    };
+    carte.on("zoomend", majCameras);
     // Bornes kilométriques dessinées à partir du fichier local
     etat.couches.km = L.layerGroup().addTo(carte);
     // On garde les bornes déjà affichées et on n'ajoute ou retire que la différence (beaucoup plus fluide en déplaçant la carte)
@@ -9747,10 +9756,7 @@ Format :
         else { carte.removeLayer(etat.couches.limites); carte.removeLayer(etat.couches.etiquettes); }
         return;
       }
-      if (cle === "cam") {
-        if (e.target.checked) { chargerCameras(); etat.couches.cam.addTo(carte); } else carte.removeLayer(etat.couches.cam);
-        return;
-      }
+      if (cle === "cam") { majCameras(); return; }
       if (!c) return;
       e.target.checked ? (c.addTo(carte), versArriere && c.bringToBack && c.bringToBack()) : carte.removeLayer(c);
     });
@@ -10149,6 +10155,7 @@ Format :
     $("#btn-plein-ecran").setAttribute("aria-pressed", String(plein));
     $("#btn-plein-ecran").title = plein ? "Quitter le plein écran" : "Plein écran";
     setTimeout(() => etat.carte && etat.carte.invalidateSize(), 60);
+    informerNatif(); // l'app iPhone cache ses barres en plein écran
   });
   $("#form-adresse").addEventListener("submit", (e) => { e.preventDefault(); $("#adresse-q").blur(); chercherAdresse($("#adresse-q").value); });
   $("#adresse-q").addEventListener("input", (e) => { if (!e.target.value) { $("#adresse-res").hidden = true; } });

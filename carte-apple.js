@@ -302,6 +302,16 @@
             showsMapTypeControl: false, showsScale: mk.FeatureVisibility ? mk.FeatureVisibility.Adaptive : undefined,
             isRotationEnabled: false, showsPointsOfInterest: true,
           });
+          // App iPhone : les barres natives (haut et onglets) passent par-dessus la carte; on décale les contrôles
+          // (zoom, logo Plans) au-dessus de la barre d'onglets
+          try {
+            if (document.documentElement.classList.contains("app-natif") && el.id === "carte" && mk.Padding) {
+              const sonde = (v) => { const d = document.createElement("div"); d.style.cssText = `position:absolute;visibility:hidden;height:var(${v})`; document.body.appendChild(d); const h = d.offsetHeight; d.remove(); return h; };
+              this._padNatif = () => { const plein = document.body.classList.contains("carte-plein"); this.map.padding = new mk.Padding(plein ? 0 : sonde("--natif-haut"), 0, plein ? 0 : sonde("--natif-bas"), 0); };
+              this._padNatif();
+              new MutationObserver(() => this._padNatif()).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+            }
+          } catch { /* facultatif */ }
           // Garder le positionnement prévu par la feuille de style (la carte remplit sa zone)
           if (position !== "static" && el.style.position && el.style.position !== position) el.style.position = position;
           this.definirTheme();
