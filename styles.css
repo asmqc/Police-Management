@@ -3889,3 +3889,11 @@ html.app-natif body.nav2:not(.carte-plein) .vue-carte .btn-repere { top: calc(va
 html.app-natif body.nav2:not(.carte-plein) .vue-carte .btn-mesure { top: calc(var(--natif-haut) + 176px); }
 /* App iPhone : carte plein écran (la barre native du haut est cachée sur cet onglet) ; les outils se placent juste sous l'encoche */
 html.natif-carte-pleine .vue-carte { --natif-haut: calc(env(safe-area-inset-top, 0px) + 2px); }
+/* Site sur téléphone : la carte prend tout l'écran (barre du haut cachée sur l'onglet Carte, onglets du bas gardés).
+   Les outils se placent sous l'encoche / la barre d'état. */
+@media (max-width: 899px) {
+  html:not(.app-natif) body[data-vue="carte"] { --barre-h: 0px; }
+  html:not(.app-natif) body[data-vue="carte"] .app { padding-top: 0; }
+  html:not(.app-natif) body[data-vue="carte"] .barre { display: none; }
+  html:not(.app-natif) body[data-vue="carte"]:not(.carte-plein) .vue-carte :is(.terrain-nav, .carte-outils, .legende, .btn-repere, .btn-mesure) { translate: 0 env(safe-area-inset-top, 0px); }
+}
