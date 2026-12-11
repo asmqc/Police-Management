@@ -3911,3 +3911,11 @@ html:not([data-style]) .barre, html:not([data-style]) body:not([data-vue="carte"
 }
 /* Nouvelle barre : plus de barres d'onglets secondaires en haut des pages (tout passe par ⋯ Plus) */
 body.nav2 .sous-nav, body.nav2 #vue-horaire.ctx-paie .stats-mode { display: none !important; }
+/* Lois : plus aéré (titre, choix de la loi, recherche, raccourcis et compte bien séparés) */
+#vue-csr .vue-tete.lois-tete { margin-bottom: 22px; }
+#vue-csr .lois-titres .ref { margin-top: 6px; }
+#vue-csr .loi-choix { margin-bottom: 12px; }
+#vue-csr #csr-articles > .recherche { margin: 0 0 16px; }
+#vue-csr #csr-raccourcis { margin-bottom: 10px; gap: 10px; }
+#vue-csr #csr-recents { margin-bottom: 10px; }
+#vue-csr #csr-etat { margin: 6px 4px 18px; font-size: .88rem; color: var(--fg-doux); }
