@@ -6849,6 +6849,18 @@ Format :
     p.hidden = pr.type === "autre";
     p.textContent = pr.type === "autre" ? "" : `Couches pour : ${pr.corps}${pr.unite ? " · " + pr.unite : ""}`;
   }
+  // Territoires autoroutiers : tracé précis gardé dans Supabase (le fichier public est simplifié et coupe les courbes)
+  const cacheTerrPrecis = new Map();
+  async function territoirePrecis(unite) {
+    if (cacheTerrPrecis.has(unite)) return cacheTerrPrecis.get(unite);
+    let f = null;
+    try {
+      const { data } = await sb.from("territoires_precis").select("geojson").eq("unite", unite).maybeSingle();
+      f = data?.geojson || null;
+    } catch { /* tracé simplifié */ }
+    cacheTerrPrecis.set(unite, f);
+    return f;
+  }
   // Territoire du policier (poste SQ ou corps municipal/autochtone), surligné en violet
   async function dessinerMonTerritoire(pr, centrer) {
     const carte = etat.carte;
@@ -6867,8 +6879,10 @@ Format :
           titre = nomBureau(pp.NOM_ENT);
           const fichier = pp.CAT_UNIT === "Poste autoroutier" ? "sq_autoroutier.geojson" : "sq_postes.geojson";
           const fc = await charger(fichier);
-          const terr = fc.features.filter((x) => x.properties.NOM_UNIT === unite);
-          if (terr.length) { const l = L.geoJSON({ type: "FeatureCollection", features: terr }, { interactive: false, style: pp.CAT_UNIT === "Poste autoroutier" ? { ...style, weight: 7, dashArray: null, opacity: 0.8 } : style }).addTo(g); bornes = l.getBounds(); }
+          let terr = fc.features.filter((x) => x.properties.NOM_UNIT === unite);
+          // Tracé précis (aligné sur les routes) quand il existe; sinon le tracé simplifié du fichier public
+          if (pp.CAT_UNIT === "Poste autoroutier") { const precis = await territoirePrecis(unite); if (precis) terr = [precis]; }
+          if (terr.length) { const l = L.geoJSON({ type: "FeatureCollection", features: terr }, { interactive: false, style: pp.CAT_UNIT === "Poste autoroutier" ? { ...style, weight: 5, dashArray: null, opacity: 0.85 } : style }).addTo(g); bornes = l.getBounds(); }
           const [lon, lat] = f.geometry.coordinates;
           L.circleMarker([lat, lon], { radius: 7, color: "#fff", weight: 2.5, fillColor: style.color, fillOpacity: 1 }).bindTooltip(titre).addTo(g);
           bornes = bornes ? bornes.extend([lat, lon]) : L.latLngBounds([[lat, lon]]);
