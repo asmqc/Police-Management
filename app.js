@@ -6849,6 +6849,19 @@ Format :
     p.hidden = pr.type === "autre";
     p.textContent = pr.type === "autre" ? "" : `Couches pour : ${pr.corps}${pr.unite ? " · " + pr.unite : ""}`;
   }
+  // Patrouille autoroutière (jaune) : le territoire du policier est déjà tracé en bleu (tracé précis), on ne le redessine pas en jaune
+  function construireCoucheAut() {
+    return L.geoJSON(etat.autFc, { renderer: etat.autRendu, interactive: false, filter: (f) => f.properties.NOM_UNIT !== etat.autExclure, style: { color: "#F2B33D", weight: 3, opacity: 0.7 } });
+  }
+  function exclureDeCoucheAut(unite) {
+    if (etat.autExclure === unite) return;
+    etat.autExclure = unite;
+    if (!etat.autFc || !etat.couches.aut) return;
+    const carte = etat.carte, visible = carte && carte.hasLayer(etat.couches.aut);
+    if (visible) carte.removeLayer(etat.couches.aut);
+    etat.couches.aut = construireCoucheAut();
+    if (visible) etat.couches.aut.addTo(carte);
+  }
   // Territoires autoroutiers : tracé précis gardé dans Supabase (le fichier public est simplifié et coupe les courbes)
   const cacheTerrPrecis = new Map();
   async function territoirePrecis(unite) {
@@ -6881,7 +6894,7 @@ Format :
           const fc = await charger(fichier);
           let terr = fc.features.filter((x) => x.properties.NOM_UNIT === unite);
           // Tracé précis (aligné sur les routes) quand il existe; sinon le tracé simplifié du fichier public
-          if (pp.CAT_UNIT === "Poste autoroutier") { const precis = await territoirePrecis(unite); if (precis) terr = [precis]; }
+          if (pp.CAT_UNIT === "Poste autoroutier") { const precis = await territoirePrecis(unite); if (precis) { terr = [precis]; exclureDeCoucheAut(unite); } }
           if (terr.length) { const l = L.geoJSON({ type: "FeatureCollection", features: terr }, { interactive: false, style: pp.CAT_UNIT === "Poste autoroutier" ? { ...style, weight: 5, dashArray: null, opacity: 0.85 } : style }).addTo(g); bornes = l.getBounds(); }
           const [lon, lat] = f.geometry.coordinates;
           L.circleMarker([lat, lon], { radius: 7, color: "#fff", weight: 2.5, fillColor: style.color, fillOpacity: 1 }).bindTooltip(titre).addTo(g);
@@ -9778,7 +9791,8 @@ Format :
     }).catch((e) => toast(e.message));
 
     charger("sq_autoroutier.geojson").then((fc) => {
-      etat.couches.aut = L.geoJSON(fc, { renderer: rendu, interactive: false, style: { color: "#F2B33D", weight: 3, opacity: 0.7 } });
+      etat.autFc = fc; etat.autRendu = rendu;
+      etat.couches.aut = construireCoucheAut();
       if ($("#c-aut").checked) etat.couches.aut.addTo(carte);
     }).catch(() => {});
 

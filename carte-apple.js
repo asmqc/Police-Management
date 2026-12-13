@@ -249,7 +249,8 @@
         constructor(fc, opts) {
           super();
           opts = opts || {};
-          const feats = fc ? (fc.type === "FeatureCollection" ? fc.features : fc.type === "Feature" ? [fc] : []) : [];
+          let feats = fc ? (fc.type === "FeatureCollection" ? fc.features : fc.type === "Feature" ? [fc] : []) : [];
+          if (typeof opts.filter === "function") feats = feats.filter((f) => opts.filter(f));
           if (opts.renderer && opts.interactive === false && !opts.onEachFeature && !opts.pointToLayer) { this.addLayer(new CoucheDessinee(feats, opts)); return; }
           for (const f of feats) {
             const g = f && f.geometry;
