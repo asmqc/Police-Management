@@ -9701,9 +9701,12 @@ Format :
     const dms = (v) => { const sg = v < 0 ? "-" : "", a = Math.abs(v); let d = Math.floor(a), m = Math.floor((a - d) * 60), sec = (a - d - m / 60) * 3600;
       if (+sec.toFixed(4) >= 60) { sec = 0; m += 1; } if (m >= 60) { m = 0; d += 1; } return `${sg}${d}° ${m}' ${sec.toFixed(4)}"`; };
     const lonDms = dms(res.lon), latDms = dms(res.lat), dd = `${res.lon.toFixed(6)}, ${res.lat.toFixed(6)}`;
-    lignes = [...lignes, ["Longitude", `<span class="ref">${esc(lonDms)}</span> <button class="lien" data-copier-code="${esc(lonDms)}">Copier</button>`],
-      ["Latitude", `<span class="ref">${esc(latDms)}</span> <button class="lien" data-copier-code="${esc(latDms)}">Copier</button>`],
-      ["Degrés décimaux", `<span class="ref">${esc(dd)}</span> <button class="lien" data-copier-code="${esc(dd)}">Copier</button>`]];
+    // SQ : R1 électronique (degrés, minutes, secondes). Autres corps : R1 manuscrite (degrés décimaux, longitude puis latitude).
+    const r1Sq = (etat.profil?.corps_police || "") === "Sûreté du Québec";
+    lignes = r1Sq
+      ? [...lignes, ["R1 électronique · longitude", `<span class="ref">${esc(lonDms)}</span> <button class="lien" data-copier-code="${esc(lonDms)}">Copier</button>`],
+          ["R1 électronique · latitude", `<span class="ref">${esc(latDms)}</span> <button class="lien" data-copier-code="${esc(latDms)}">Copier</button>`]]
+      : [...lignes, ["R1 manuscrite", `<span class="ref">${esc(dd)}</span> <button class="lien" data-copier-code="${esc(dd)}">Copier</button>`]];
     let tete = `<h4 class="fs-titre">${esc(titre || "Ce point")}</h4>`, resume = "";
     if (res.borne && (res.autoroutier || res.borne.d <= 400)) {
       const [no, , dir] = res.borne.r, nr = nomRoute(no, rep), k = Math.round(res.borne.kmEstime * 10) / 10;
@@ -9719,9 +9722,10 @@ Format :
     f.innerHTML = `<button class="btn-icone fermer" aria-label="Fermer">✕</button>${tete}
       ${corps ? `<div class="fs-corps"><i style="background:${corps.c}"></i><span>${esc(corps.nom)}${corps.poste ? ` · ${esc(corps.poste)}` : ""}</span></div>` : `<div class="fs-corps"><span>Hors des territoires connus</span></div>`}
       ${muni ? `<div class="fs-muni"><span>${esc(muni.nom)}</span>${muni.code ? `<button type="button" class="fs-code" data-copier-code="${esc(muni.code)}">${esc(muni.code)} · copier</button>` : ""}</div>` : ""}
-      <div class="fs-gps"><span class="fs-gps-titre">Rapport d'accident</span>
+      ${r1Sq ? `<div class="fs-gps"><span class="fs-gps-titre">R1 électronique</span>
         <button type="button" class="fs-gps-champ" data-copier-code="${esc(lonDms)}"><small>Longitude</small><b>${esc(lonDms)}</b></button>
-        <button type="button" class="fs-gps-champ" data-copier-code="${esc(latDms)}"><small>Latitude</small><b>${esc(latDms)}</b></button></div>
+        <button type="button" class="fs-gps-champ" data-copier-code="${esc(latDms)}"><small>Latitude</small><b>${esc(latDms)}</b></button></div>`
+      : `<div class="fs-muni fs-coord"><span>R1 manuscrite</span><button type="button" class="fs-code" data-copier-code="${esc(dd)}">${esc(dd)} · copier</button></div>`}
       <div class="fs-actions"><button type="button" class="fs-btn fort" data-fs-aller>Y aller</button><button type="button" class="fs-btn" data-fs-copier>Copier</button><button type="button" class="fs-btn" data-fs-partager>Partager</button></div>
       <div class="fs-aller" hidden><a href="https://maps.apple.com/?daddr=${ll}&dirflg=d" target="_blank" rel="noopener">Plans</a><a href="https://www.google.com/maps/dir/?api=1&destination=${ll}" target="_blank" rel="noopener">Google Maps</a><a href="https://waze.com/ul?ll=${ll}&navigate=yes" target="_blank" rel="noopener">Waze</a></div>
       <details class="fs-details"><summary>Plus de détails</summary>${lignes.map(([a2, b]) => `<div class="ligne-info"><span>${a2}</span><span>${b}</span></div>`).join("")}</details>`;
