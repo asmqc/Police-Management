@@ -35,7 +35,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://skafnhlxlptmykboqzfq.supabase.co" crossorigin>
   <link rel="stylesheet" href="assets/polices/polices.css">
-  <link rel="stylesheet" href="styles.css?v=202612141427">
+  <link rel="stylesheet" href="styles.css?v=202612141452">
 </head>
 <body>
   <!-- Chargement -->
@@ -2566,6 +2566,10 @@
         <p class="aide" id="ct-photo-etat">La photo est lue sur cet appareil, puis oubliée : seuls le numéro, l'infraction (article, codification, description) et l'emplacement sont pris. Le nom, l'adresse, la date de naissance, le permis et la plaque sont ignorés.</p>
         <label for="ct-numero">Numéro du constat</label>
         <input id="ct-numero" required maxlength="40" autocapitalize="characters" spellcheck="false" placeholder="Numéro inscrit au constat">
+        <label for="ct-nom">Titre <span class="aide">(facultatif)</span></label>
+        <input id="ct-nom" maxlength="60" list="ct-noms" autocomplete="off" placeholder="Ex. Voie réservée, ligne hachurée…">
+        <datalist id="ct-noms"></datalist>
+        <div class="ct-noms-puces" id="ct-noms-puces" aria-label="Titres suggérés"></div>
         <div class="segmente ct-type" role="radiogroup" aria-label="Type de constat">
           <button type="button" role="radio" data-ct-type="100400" aria-checked="true">National · 100400</button>
           <button type="button" role="radio" data-ct-type="100391" aria-checked="false">Municipal · 100391</button>
@@ -2782,10 +2786,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=202612141427"></script>
+  <script src="config.js?v=202612141452"></script>
   <script src="assets/lib/supabase-2.45.4.js"></script>
-  <script src="i18n.js?v=202612141427"></script>
-  <script src="saison.js?v=202612141427"></script>
-  <script src="app.js?v=202612141427"></script>
+  <script src="i18n.js?v=202612141452"></script>
+  <script src="saison.js?v=202612141452"></script>
+  <script src="app.js?v=202612141452"></script>
 </body>
 </html>

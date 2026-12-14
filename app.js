@@ -8578,7 +8578,7 @@ Format :
     const tries = [...ct.liste].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     const nomCat = Object.fromEntries(CATS_CONSTAT);
     const parType = tries.filter((c) => !ct.filtre || ct.filtre === "tous" || (c.type || "100400") === ct.filtre);
-    const liste = q ? parType.filter((c) => norm([c.numero, c.article, "art " + c.article, c.codification, "codif " + c.codification, c.infraction, c.lieu, c.narration, c.type, nomCat[categorieConstat(c.article)]].join(" ")).includes(q)) : parType;
+    const liste = q ? parType.filter((c) => norm([c.numero, c.titre, c.article, "art " + c.article, c.codification, "codif " + c.codification, c.infraction, c.lieu, c.narration, c.type, nomCat[categorieConstat(c.article)]].join(" ")).includes(q)) : parType;
     const texteArt = (no) => { const a = articlesCsr && articlesCsr.get(String(no)); return a ? (a.texte || "").trim() : ""; };
     $("#ct-compte").textContent = ct.liste.length ? (q || liste.length !== ct.liste.length ? `${liste.length} constat${liste.length > 1 ? "s" : ""} sur ${ct.liste.length}` : `${ct.liste.length} constat${ct.liste.length > 1 ? "s" : ""} sur cet appareil`) : "";
     // Regroupés par catégorie d'infraction (la plus fréquente en premier), du plus récent au plus ancien dans chacune
@@ -8588,7 +8588,7 @@ Format :
     const carte = (c) => `
       <article class="panneau ct-item" data-ct="${esc(c.id)}">
         <button type="button" class="ct-tete" data-ct-ouvrir="${esc(c.id)}" aria-expanded="false">
-          <span class="ct-num">${esc(c.numero)}</span>
+          <span class="ct-num">${esc(c.numero)}</span>${c.titre ? `<span class="ct-titre-c">${esc(c.titre)}</span>` : ""}
           <span class="ct-art">CSR art. ${esc(c.article)}${c.codification ? `<span class="ct-sep">·</span>codif. ${esc(c.codification)}` : ""}</span><span class="ct-type-pastille ${c.type === "100391" ? "mun" : ""}">${c.type === "100391" ? "Municipal" : "National"}</span>
           <small>${esc(dateConstat(c.date))}${c.lieu ? `<span class="ct-sep">·</span>${esc(nettoyerLieu(c.lieu).slice(0, 70))}${nettoyerLieu(c.lieu).length > 70 ? "…" : ""}` : ""}</small>
         </button>
@@ -9143,6 +9143,18 @@ Format :
     const a = articlesCsr && articlesCsr.get(no);
     $("#ct-article-texte").textContent = a ? (a.texte || "").replace(/\s+/g, " ").slice(0, 160) + ((a.texte || "").length > 160 ? "…" : "") : no ? "Article introuvable dans le CSR de l'app : vérifiez le numéro." : "";
   }
+  // Titres suggérés pour un constat (on peut aussi écrire le sien); les titres déjà utilisés passent en premier
+  const TITRES_CONSTAT = ["Voie réservée", "Ligne hachurée", "Ligne continue", "Excès de vitesse", "Zone scolaire", "Zone de travaux", "Cellulaire au volant",
+    "Ceinture de sécurité", "Feu rouge", "Arrêt obligatoire", "Circulation sur l'accotement", "Dépassement par la droite", "Dépassement interdit", "Virage interdit",
+    "Sens unique", "Distance entre véhicules", "Changement de voie sans signaler", "Corridor de sécurité", "Autobus scolaire", "Passage pour piétons",
+    "Stationnement interdit", "Immatriculation", "Permis de conduire", "Assurance", "Pneus d'hiver", "Phares et feux", "Vitres teintées", "Plaque illisible", "Véhicule lourd", "Bruit excessif"];
+  function remplirTitresConstat() {
+    const deja = [...new Set(ct.liste.map((x) => x.titre).filter(Boolean))];
+    const tous = [...deja, ...TITRES_CONSTAT.filter((t) => !deja.some((d) => norm(d) === norm(t)))];
+    $("#ct-noms").innerHTML = tous.map((t) => `<option value="${esc(t)}"></option>`).join("");
+    $("#ct-noms-puces").innerHTML = tous.slice(0, 14).map((t) => `<button type="button" class="puce" data-ct-nom="${esc(t)}">${esc(t)}</button>`).join("");
+    $$("[data-ct-nom]").forEach((b) => b.addEventListener("click", () => { $("#ct-nom").value = b.dataset.ctNom; $$("[data-ct-nom]").forEach((x) => x.classList.toggle("actif", x === b)); }));
+  }
   function choisirTypeConstat(t) { ct.type = t; $$("[data-ct-type]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.ctType === t))); }
   function majCoordConstat() { $("#ct-coord").textContent = ct.lat != null ? `${ct.lat.toFixed(5)}, ${ct.lon.toFixed(5)}` : ""; $("#ct-position").textContent = ct.lat != null ? "Mettre à jour ma position" : "Ajouter ma position GPS"; }
   function editerConstat(c) {
@@ -9150,6 +9162,8 @@ Format :
     ct.edition = c ? c.id : null;
     $("#ct-titre").textContent = c ? "Modifier le constat" : "Nouveau constat";
     $("#ct-numero").value = c ? c.numero : "";
+    $("#ct-nom").value = c ? c.titre || "" : "";
+    remplirTitresConstat();
     choisirTypeConstat(c ? c.type || "100400" : "100400");
     const maintenant = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     $("#ct-date").value = c ? c.date : maintenant;
@@ -9189,7 +9203,7 @@ Format :
     const article = $("#ct-article").value.trim().replace(/^art\.?\s*/i, "");
     if (!numero || !article) return toast("Inscrivez le numéro du constat et l'article.");
     if (ct.liste.some((x) => x.id !== ct.edition && norm(x.numero) === norm(numero))) return toast("Ce numéro de constat est déjà dans l'historique.");
-    const fiche = { numero, type: ct.type, date: $("#ct-date").value, article, codification: $("#ct-codif").value.trim(), infraction: $("#ct-infraction").value.trim(), lieu: $("#ct-lieu").value.trim(), lat: ct.lat, lon: ct.lon, narration: $("#ct-narration").value.trim(), modifie: new Date().toISOString() };
+    const fiche = { numero, type: ct.type, date: $("#ct-date").value, article, codification: $("#ct-codif").value.trim(), infraction: $("#ct-infraction").value.trim(), lieu: $("#ct-lieu").value.trim(), lat: ct.lat, lon: ct.lon, narration: $("#ct-narration").value.trim(), titre: $("#ct-nom").value.trim().slice(0, 60), modifie: new Date().toISOString() };
     const avant = ct.liste.slice();
     if (ct.edition) ct.liste = ct.liste.map((x) => (x.id === ct.edition ? { ...x, ...fiche } : x));
     else ct.liste.push({ id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())), cree: fiche.modifie, ...fiche });

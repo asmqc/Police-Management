@@ -3978,3 +3978,9 @@ html[data-style="nuit"] .fs-gps-champ { background: #10261A; color: #D9F2DC; bor
 .cal-barre { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .cal-titre { font-size: 1.2rem; font-weight: 800; border: 0; border-bottom: 1px solid var(--ligne); background: transparent; padding: 6px 2px; color: inherit; }
 .cal-texte { min-height: 45vh; border: 1px solid var(--ligne); border-radius: 12px; padding: 12px; background: var(--surface); color: inherit; font: inherit; line-height: 1.5; resize: vertical; }
+/* Constats : titre sous le numéro, et titres suggérés */
+.ct-titre-c { grid-column: 1 / -1; display: block; font-weight: 800; color: var(--marque); font-size: .95rem; margin-top: 1px; }
+.ct-noms-puces { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 10px; scrollbar-width: none; }
+.ct-noms-puces::-webkit-scrollbar { display: none; }
+.ct-noms-puces .puce { flex: none; border: 1px solid var(--ligne); background: var(--surface); color: inherit; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.ct-noms-puces .puce.actif { background: var(--marque); color: #fff; border-color: var(--marque); }
