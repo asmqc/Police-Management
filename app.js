@@ -9697,11 +9697,9 @@ Format :
   // Fiche simple (pour tous) : le kilomètre en gros comme un panneau, le corps et le poste, la municipalité
   // et son code, trois gros boutons; tout le reste sous « Plus de détails »
   function ficheSimple(f, res, titre, lignes, rep) {
-    // Rapport d'accident : longitude d'abord, puis latitude, en degrés, minutes, secondes (ex. -73° 33' 11.5992")
-    const dms = (v) => { const sg = v < 0 ? "-" : "", a = Math.abs(v); let d = Math.floor(a), m = Math.floor((a - d) * 60), sec = (a - d - m / 60) * 3600;
-      if (+sec.toFixed(4) >= 60) { sec = 0; m += 1; } if (m >= 60) { m = 0; d += 1; } return `${sg}${d}° ${m}' ${sec.toFixed(4)}"`; };
-    const lonDms = dms(res.lon), latDms = dms(res.lat), dd = `${res.lon.toFixed(6)}, ${res.lat.toFixed(6)}`;
-    // SQ : R1 électronique (degrés, minutes, secondes). Autres corps : R1 manuscrite (degrés décimaux, longitude puis latitude).
+    // Format retenu : degrés décimaux (ex. -73.553222 et 45.528944); le système convertit lui-même en degrés, minutes, secondes
+    const lonDms = res.lon.toFixed(6), latDms = res.lat.toFixed(6), dd = `${res.lon.toFixed(6)}, ${res.lat.toFixed(6)}`;
+    // SQ : R1 électronique (longitude et latitude dans deux cases). Autres corps : R1 manuscrite (longitude, latitude sur une ligne).
     const r1Sq = (etat.profil?.corps_police || "") === "Sûreté du Québec";
     lignes = r1Sq
       ? [...lignes, ["R1 électronique · longitude", `<span class="ref">${esc(lonDms)}</span> <button class="lien" data-copier-code="${esc(lonDms)}">Copier</button>`],
