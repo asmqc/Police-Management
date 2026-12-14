@@ -9,7 +9,7 @@
   const estAppIOS = /PoliceManagementApp/.test(navigator.userAgent);
   // Historique des constats et Statistiques CSR : offerts seulement dans l'app iPhone / iPad (stockage local protégé par iOS)
   const surAppIOS = () => !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.registre);
-  const VUES_IOS_SEUL = ["constats", "statscsr"];
+  const VUES_IOS_SEUL = ["constats", "statscsr", "calepin"];
   // Effet de verre allégé sur les appareils modestes (flou moins coûteux)
   try { if ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4 && !/iPhone|iPad|Mac/.test(navigator.userAgent))) document.documentElement.classList.add("verre-leger"); } catch { /* facultatif */ }
   // App iOS « glass » : les barres (haut et onglets) sont natives, le site cache les siennes
@@ -660,7 +660,7 @@
     document.body.classList.toggle("a-convention", accesConvention());
     if (depart === "convention" && p.role !== "admin") await chargerMaConvention(); else chargerMaConvention();
     signalerActivite();
-    afficherVue(["accueil", "csr", "carte", "corps", "meteo", "paie", "horaire", "messages", "compte", "reglages", "aide", "admin", "forum", "idees", "convention", "feuille", "soutien", "apropos", "fonctions", "entreprises", "comparatif", "constats", "statscsr"].includes(depart) && (depart !== "admin" || p.role === "admin") && (depart !== "convention" || accesConvention()) ? depart : "accueil");
+    afficherVue(["accueil", "csr", "carte", "corps", "meteo", "paie", "horaire", "messages", "compte", "reglages", "aide", "admin", "forum", "idees", "convention", "feuille", "soutien", "apropos", "fonctions", "entreprises", "comparatif", "constats", "statscsr", "calepin"].includes(depart) && (depart !== "admin" || p.role === "admin") && (depart !== "convention" || accesConvention()) ? depart : "accueil");
     chargerCorps();
     etat.paie = undefined; chargerPaie().catch(() => {});
     compterMessages();
@@ -684,7 +684,7 @@
   /* ---------------- Confirmation du courriel ----------------
      Un policier approuvé entre dans l'app même sans avoir confirmé son courriel,
      mais la carte, le CSR et les territoires restent verrouillés jusqu'à la confirmation. */
-  const VUES_VERROU = ["csr", "carte", "corps", "feuille", "constats", "statscsr"];
+  const VUES_VERROU = ["csr", "carte", "corps", "feuille", "constats", "statscsr", "calepin"];
   const courrielVerifie = () => !!(etat.profil && etat.profil.courriel_verifie_le);
   async function verifierCourriel() {
     if (!etat.profil || etat.profil.courriel_verifie_le) return;
@@ -1609,6 +1609,7 @@ Question : ${question}
     if (nom === "csr") initCsr();
     if (nom === "constats") initConstats();
     if (nom === "statscsr" && surAppIOS()) initStatsCsr();
+    if (nom === "calepin" && surAppIOS()) initCalepin();
     if (nom === "carte") {
       // Leaflet est chargé seulement quand la carte sert (premier affichage plus rapide)
       if (!etat.carte && !etat.placer) etat.placer = (...args) => { etat.placerAttente = args; };
@@ -1770,7 +1771,7 @@ Question : ${question}
     }
     if (appIOSAncienne && ["carte", "corps", "meteo"].includes(v)) return "carte";
     if ((v === "horaire" && hr.onglet === "stats" && contexteStats() === "paie") || v === "convention") return "paie";
-    if (["forum", "feuille", "messages", "idees", "entreprises", "soutien", "reglages", "compte", "apropos", "comparatif", "constats", "statscsr", "groupes"].includes(v)) return "fonctions"; // l'onglet Poste est remplacé par Fonctionnalités
+    if (["forum", "feuille", "messages", "idees", "entreprises", "soutien", "reglages", "compte", "apropos", "comparatif", "constats", "statscsr", "calepin", "groupes"].includes(v)) return "fonctions"; // l'onglet Poste est remplacé par Fonctionnalités
     if (v === "horaire" && (hr.onglet === "poste" || hr.onglet === "ts")) return "horaire";
     if (["csr", "carte", "corps", "meteo"].includes(v)) return "csr";
     return v;
@@ -2774,6 +2775,7 @@ Question : ${question}
   /* Accueil : 4 raccourcis choisis par chaque membre (gardés sur l'appareil) */
   const RACC_ACCUEIL = {
     csr: { t: "Chercher un article", s: "Lois et règlements", i: '<path d="M5 4h10l4 4v12H5zM15 4v4h4M8 12h8M8 16h6"/>' },
+    calepin: { t: "Calepin", s: "Vos notes, sur cet appareil seulement", i: '<path d="M6 3h11a1 1 0 011 1v16a1 1 0 01-1 1H6zM9 3v18M12 8h3M12 12h3"/>' },
     statscsr: { t: "Statistiques CSR", s: "Constats émis et annulés, jour par jour", i: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>' },
     constats: { t: "Historique des constats", s: "Photo du constat, sur l'appareil seulement", i: '<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 11h6M9 15h4"/><circle cx="17.5" cy="17.5" r="3.2"/><path d="M17.5 16v1.5l1 .8"/>', constats: true },
     vitesse: { t: "Vitesses", s: "Amende, points, grand excès", i: '<path d="M12 14l4-4M4 18a9 9 0 1 1 16 0"/>' },
@@ -2811,7 +2813,7 @@ Question : ${question}
   // Onglet « Fonctionnalités » de l'accueil : tous les outils, regroupés
   const GROUPES_FONCTIONS = [
     ["Pour moi", ["entreprises", "soutien"]],
-    ["Terrain", ["csr", "constats", "statscsr", "vitesse", "position", "carte", "corps", "meteo"]],
+    ["Terrain", ["csr", "calepin", "constats", "statscsr", "vitesse", "position", "carte", "corps", "meteo"]],
     ["Horaire et paie", ["horaire", "groupes", "paie", "ts", "depenses", "convention", "comparatif"]],
     ["Mon poste", ["feuille", "forum", "idees"]],
     ["Mon compte et réglages", ["reglages", "compte", "apropos"]],
@@ -2820,7 +2822,7 @@ Question : ${question}
   const GROUPES_FONCTIONS_NAV2 = [
     ["Horaire", ["groupes", "commun", "heures", "posteh", "tsposte", "betaposte"]],
     ["Paie", ["paie", "banques", "ts", "depenses", "retraite", "convention", "comparatif"]],
-    ["Terrain", ["vitesse", "meteo", "corps", "position", "constats", "statscsr"]],
+    ["Terrain", ["calepin", "vitesse", "meteo", "corps", "position", "constats", "statscsr"]],
     ["Mon poste", ["feuille", "forum", "idees"]],
     ["Pour moi", ["entreprises", "soutien"]],
     ["Mon compte et réglages", ["reglages", "compte", "apropos"]],
@@ -3144,6 +3146,7 @@ Question : ${question}
     if (cible === "vitesse") { afficherVue("csr"); ongletLois("vitesse"); majOngletCourant(); return; }
     if (cible === "constats") { afficherVue("constats"); return; }
     if (cible === "statscsr") { afficherVue("statscsr"); return; }
+    if (cible === "calepin") { afficherVue("calepin"); return; }
     if (cible === "position") { afficherVue("carte"); setTimeout(() => $("#btn-position").click(), 300); return; }
     if (cible === "paie" || MODES_PAIE.includes(cible)) { ouvrirPaie(cible === "paie" ? (estSQ() ? "paie" : "ts") : cible); return; }
     afficherVue(cible);
@@ -8429,6 +8432,81 @@ Format :
   async function appelRegistre(action, extra = {}) {
     return pontRegistre.postMessage({ action, compte: compteRegistre(), ...extra });
   }
+  /* ---------------- Calepin de notes (app iPhone et iPad seulement) ----------------
+     Les notes restent uniquement sur l'appareil : fichier de l'app chiffré par iOS, exclu des sauvegardes iCloud,
+     ouvert avec Face ID ou le code. Rien n'est envoyé à Police Management. Verrouillé quand on quitte l'app. */
+  const calp = { donnees: null, ouverte: null, minuteur: null };
+  const calDispo = async () => { try { const e = await appelRegistre("etat"); return !!(e && Array.isArray(e.fichiers) && e.fichiers.includes("calepin")); } catch { return false; } };
+  function calEtat(etatVue) { // "verrou" | "maj" | "ok"
+    $("#cal-verrou").hidden = etatVue !== "verrou"; $("#cal-maj").hidden = etatVue !== "maj"; $("#cal-zone").hidden = etatVue !== "ok";
+  }
+  async function initCalepin() {
+    if (!(await calDispo())) { calEtat("maj"); return; }
+    if (!calp.donnees) {
+      calEtat("verrou");
+      try {
+        await appelRegistre("deverrouiller");
+        const t = await appelRegistre("lire", { fichier: "calepin" });
+        const d = t && t !== "[]" ? JSON.parse(t) : null;
+        calp.donnees = d && Array.isArray(d.notes) ? d : { v: 1, notes: [] };
+      } catch { return; }
+    }
+    calEtat("ok"); rendreCalepin();
+  }
+  function calSauver() {
+    clearTimeout(calp.minuteur);
+    calp.minuteur = setTimeout(() => {
+      if (!calp.donnees) return;
+      appelRegistre("ecrire", { fichier: "calepin", donnees: JSON.stringify(calp.donnees) })
+        .then(() => { const e = $("#cal-etat"); if (e) e.textContent = "Enregistré sur cet appareil"; })
+        .catch(() => toast("Enregistrement impossible sur cet appareil."));
+    }, 500);
+  }
+  const calQuand = (t) => new Date(t).toLocaleString("fr-CA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  function rendreCalepin() {
+    const z = $("#cal-liste"), ed = $("#cal-editeur");
+    const n = calp.ouverte && calp.donnees.notes.find((x) => x.id === calp.ouverte);
+    ed.hidden = !n; z.hidden = !!n; $("#cal-nouvelle").hidden = !!n;
+    if (n) {
+      $("#cal-titre").value = n.titre || ""; $("#cal-texte").value = n.texte || "";
+      $("#cal-etat").textContent = `Modifiée ${calQuand(n.modifie)}`;
+      return;
+    }
+    const l = [...calp.donnees.notes].sort((a, b) => b.modifie - a.modifie);
+    z.innerHTML = l.length ? l.map((x) => `<button type="button" class="cal-note" data-cal="${x.id}"><b>${esc(x.titre || (x.texte || "").split("\n")[0] || "Note sans titre")}</b><span>${esc((x.texte || "").replace(/\s+/g, " ").slice(0, 90))}</span><small>${calQuand(x.modifie)}</small></button>`).join("")
+      : `<p class="aide cal-vide">Aucune note. Touchez « Nouvelle note » pour commencer.</p>`;
+    $$("[data-cal]", z).forEach((b) => b.addEventListener("click", () => { calp.ouverte = b.dataset.cal; rendreCalepin(); }));
+  }
+  $("#cal-nouvelle").addEventListener("click", () => {
+    if (!calp.donnees) return;
+    const n = { id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())), titre: "", texte: "", cree: Date.now(), modifie: Date.now() };
+    calp.donnees.notes.push(n); calp.ouverte = n.id; rendreCalepin(); calSauver(); setTimeout(() => $("#cal-texte").focus(), 50);
+  });
+  const calNote = () => calp.donnees && calp.donnees.notes.find((x) => x.id === calp.ouverte);
+  ["#cal-titre", "#cal-texte"].forEach((sel) => $(sel).addEventListener("input", () => {
+    const n = calNote(); if (!n) return;
+    n.titre = $("#cal-titre").value.slice(0, 200); n.texte = $("#cal-texte").value.slice(0, 50000); n.modifie = Date.now();
+    $("#cal-etat").textContent = "Enregistrement…"; calSauver();
+  }));
+  $("#cal-retour").addEventListener("click", () => {
+    const n = calNote(); if (n && !n.titre && !n.texte) calp.donnees.notes = calp.donnees.notes.filter((x) => x !== n); // note vide : on ne la garde pas
+    calp.ouverte = null; calSauver(); rendreCalepin();
+  });
+  $("#cal-supprimer").addEventListener("click", (e) => {
+    const b = e.currentTarget;
+    if (b.dataset.confirme !== "1") { b.dataset.confirme = "1"; b.textContent = "Confirmer la suppression"; setTimeout(() => { if (b.isConnected) { b.dataset.confirme = ""; b.textContent = "Supprimer"; } }, 4000); return; }
+    b.dataset.confirme = ""; b.textContent = "Supprimer";
+    calp.donnees.notes = calp.donnees.notes.filter((x) => x.id !== calp.ouverte); calp.ouverte = null; calSauver(); rendreCalepin(); toast("Note supprimée");
+  });
+  $("#cal-ouvrir").addEventListener("click", () => initCalepin());
+  // Verrouillé dès qu'on quitte l'app : les notes ne restent pas en mémoire
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden || !calp.donnees) return;
+    if (calp.minuteur) { clearTimeout(calp.minuteur); appelRegistre("ecrire", { fichier: "calepin", donnees: JSON.stringify(calp.donnees) }).catch(() => {}); }
+    calp.donnees = null; calp.ouverte = null;
+    if (etat.vue === "calepin") calEtat("verrou");
+  });
+
   async function initConstats() {
     majOngletConstats();
     $("#ct-maj").hidden = !!pontRegistre;

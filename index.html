@@ -35,7 +35,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://skafnhlxlptmykboqzfq.supabase.co" crossorigin>
   <link rel="stylesheet" href="assets/polices/polices.css">
-  <link rel="stylesheet" href="styles.css?v=202612141419">
+  <link rel="stylesheet" href="styles.css?v=202612141427">
 </head>
 <body>
   <!-- Chargement -->
@@ -678,6 +678,23 @@
     <!-- Vue CSR -->
     <!-- Historique des constats : onglet à part (app iPhone et iPad : Face ID natif; site, app web et Android : chiffré dans le navigateur) -->
     <!-- Statistiques CSR : constats émis et annulés ou retirés, jour par jour (sur l'appareil seulement) -->
+    <section id="vue-calepin" class="vue" hidden>
+      <div class="vue-tete"><h2>Calepin</h2><p class="ref">Vos notes, gardées seulement sur cet appareil.</p></div>
+      <div class="panneau ios-seul-avis"><span class="ios-seul-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg></span><p><b>Uniquement disponible sur l'app iOS</b></p><p class="aide">Pour la sécurité, ces données restent seulement sur votre iPhone ou iPad, dans l'app Police Management. Rien n'est gardé dans le cloud.</p></div>
+      <div id="cal-verrou" class="panneau sc-verrou" hidden><p><b>Votre calepin est protégé.</b> Vos notes restent seulement sur cet appareil, dans l'app, et s'ouvrent avec Face ID ou le code de l'appareil.</p><button type="button" class="btn-principal" id="cal-ouvrir">Déverrouiller</button></div>
+      <div id="cal-maj" class="panneau" hidden><p><b>Mettez l'app à jour</b> pour utiliser le calepin : cette version de l'app ne peut pas encore garder vos notes sur l'appareil.</p></div>
+      <div id="cal-zone" hidden>
+        <button type="button" class="btn-principal cal-nouvelle" id="cal-nouvelle">+ Nouvelle note</button>
+        <div id="cal-liste" class="cal-liste"></div>
+        <div id="cal-editeur" class="panneau cal-editeur" hidden>
+          <div class="cal-barre"><button type="button" class="lien" id="cal-retour">‹ Mes notes</button><small id="cal-etat" class="aide"></small></div>
+          <input type="text" id="cal-titre" class="cal-titre" placeholder="Titre" maxlength="200" autocomplete="off">
+          <textarea id="cal-texte" class="cal-texte" placeholder="Écrivez votre note…" rows="14"></textarea>
+          <button type="button" class="btn-danger" id="cal-supprimer">Supprimer</button>
+        </div>
+        <p class="aide">Les notes ne sont ni envoyées à Police Management ni sauvegardées dans iCloud : si vous supprimez l'app ou changez d'appareil, elles sont perdues. Le calepin se verrouille quand vous quittez l'app.</p>
+      </div>
+    </section>
     <section id="vue-statscsr" class="vue" hidden>
       <div class="vue-tete"><h2>Statistiques CSR</h2><p class="ref">Vos constats émis et annulés ou retirés, jour par jour. Sur cet appareil seulement.</p></div>
       <div class="panneau ios-seul-avis"><span class="ios-seul-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg></span><p><b>Uniquement disponible sur l'app iOS</b></p><p class="aide">Pour la sécurité, ces données restent seulement sur votre iPhone ou iPad, dans l'app Police Management. Rien n'est gardé dans le cloud.</p></div>
@@ -2765,10 +2782,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=202612141419"></script>
+  <script src="config.js?v=202612141427"></script>
   <script src="assets/lib/supabase-2.45.4.js"></script>
-  <script src="i18n.js?v=202612141419"></script>
-  <script src="saison.js?v=202612141419"></script>
-  <script src="app.js?v=202612141419"></script>
+  <script src="i18n.js?v=202612141427"></script>
+  <script src="saison.js?v=202612141427"></script>
+  <script src="app.js?v=202612141427"></script>
 </body>
 </html>

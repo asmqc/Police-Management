@@ -3965,3 +3965,16 @@ html[data-style="nuit"] .fs-gps-champ { background: #10261A; color: #D9F2DC; bor
 .fs-cases .fs-gps-champ b { white-space: normal; font-family: inherit; font-weight: 800; }
 .fs-cases { gap: 6px; } .fs-cases .fs-gps-champ { padding: 5px 9px; } .fs-cases .fs-gps-champ b { font-size: .9rem; line-height: 1.25; }
 .fs-case-adr { grid-column: 1 / -1; }
+/* Calepin */
+#vue-calepin.ios-seul #cal-zone, #vue-calepin.ios-seul #cal-verrou, #vue-calepin.ios-seul #cal-maj { display: none !important; }
+.cal-nouvelle { width: 100%; margin-bottom: 12px; }
+.cal-liste { display: grid; gap: 8px; margin-bottom: 14px; }
+.cal-note { display: grid; gap: 3px; text-align: left; width: 100%; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--ligne); background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+.cal-note b { font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-note span { color: var(--fg-doux); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-note small { color: var(--fg-doux); font-size: .78rem; }
+.cal-editeur { display: grid; gap: 10px; margin-bottom: 14px; }
+.cal-editeur[hidden] { display: none; }
+.cal-barre { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.cal-titre { font-size: 1.2rem; font-weight: 800; border: 0; border-bottom: 1px solid var(--ligne); background: transparent; padding: 6px 2px; color: inherit; }
+.cal-texte { min-height: 45vh; border: 1px solid var(--ligne); border-radius: 12px; padding: 12px; background: var(--surface); color: inherit; font: inherit; line-height: 1.5; resize: vertical; }
