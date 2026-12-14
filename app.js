@@ -9697,9 +9697,13 @@ Format :
   // Fiche simple (pour tous) : le kilomètre en gros comme un panneau, le corps et le poste, la municipalité
   // et son code, trois gros boutons; tout le reste sous « Plus de détails »
   function ficheSimple(f, res, titre, lignes, rep) {
-    // Coordonnées inversées (longitude, latitude), comme demandé pour la billetterie
-    const bera = `${res.lon.toFixed(6)}, ${res.lat.toFixed(6)}`;
-    lignes = [...lignes, ["Rapport d'accident", `<span class="ref">${esc(bera)}</span> <button class="lien" data-copier-code="${esc(bera)}">Copier</button>`]];
+    // Rapport d'accident : longitude d'abord, puis latitude, en degrés, minutes, secondes (ex. -73° 33' 11.5992")
+    const dms = (v) => { const sg = v < 0 ? "-" : "", a = Math.abs(v); let d = Math.floor(a), m = Math.floor((a - d) * 60), sec = (a - d - m / 60) * 3600;
+      if (+sec.toFixed(4) >= 60) { sec = 0; m += 1; } if (m >= 60) { m = 0; d += 1; } return `${sg}${d}° ${m}' ${sec.toFixed(4)}"`; };
+    const lonDms = dms(res.lon), latDms = dms(res.lat), dd = `${res.lon.toFixed(6)}, ${res.lat.toFixed(6)}`;
+    lignes = [...lignes, ["Longitude", `<span class="ref">${esc(lonDms)}</span> <button class="lien" data-copier-code="${esc(lonDms)}">Copier</button>`],
+      ["Latitude", `<span class="ref">${esc(latDms)}</span> <button class="lien" data-copier-code="${esc(latDms)}">Copier</button>`],
+      ["Degrés décimaux", `<span class="ref">${esc(dd)}</span> <button class="lien" data-copier-code="${esc(dd)}">Copier</button>`]];
     let tete = `<h4 class="fs-titre">${esc(titre || "Ce point")}</h4>`, resume = "";
     if (res.borne && (res.autoroutier || res.borne.d <= 400)) {
       const [no, , dir] = res.borne.r, nr = nomRoute(no, rep), k = Math.round(res.borne.kmEstime * 10) / 10;
@@ -9715,7 +9719,9 @@ Format :
     f.innerHTML = `<button class="btn-icone fermer" aria-label="Fermer">✕</button>${tete}
       ${corps ? `<div class="fs-corps"><i style="background:${corps.c}"></i><span>${esc(corps.nom)}${corps.poste ? ` · ${esc(corps.poste)}` : ""}</span></div>` : `<div class="fs-corps"><span>Hors des territoires connus</span></div>`}
       ${muni ? `<div class="fs-muni"><span>${esc(muni.nom)}</span>${muni.code ? `<button type="button" class="fs-code" data-copier-code="${esc(muni.code)}">${esc(muni.code)} · copier</button>` : ""}</div>` : ""}
-      <div class="fs-muni fs-coord"><span>Rapport d'accident</span><button type="button" class="fs-code" data-copier-code="${esc(bera)}">${esc(bera)} · copier</button></div>
+      <div class="fs-gps"><span class="fs-gps-titre">Rapport d'accident</span>
+        <button type="button" class="fs-gps-champ" data-copier-code="${esc(lonDms)}"><small>Longitude</small><b>${esc(lonDms)}</b></button>
+        <button type="button" class="fs-gps-champ" data-copier-code="${esc(latDms)}"><small>Latitude</small><b>${esc(latDms)}</b></button></div>
       <div class="fs-actions"><button type="button" class="fs-btn fort" data-fs-aller>Y aller</button><button type="button" class="fs-btn" data-fs-copier>Copier</button><button type="button" class="fs-btn" data-fs-partager>Partager</button></div>
       <div class="fs-aller" hidden><a href="https://maps.apple.com/?daddr=${ll}&dirflg=d" target="_blank" rel="noopener">Plans</a><a href="https://www.google.com/maps/dir/?api=1&destination=${ll}" target="_blank" rel="noopener">Google Maps</a><a href="https://waze.com/ul?ll=${ll}&navigate=yes" target="_blank" rel="noopener">Waze</a></div>
       <details class="fs-details"><summary>Plus de détails</summary>${lignes.map(([a2, b]) => `<div class="ligne-info"><span>${a2}</span><span>${b}</span></div>`).join("")}</details>`;

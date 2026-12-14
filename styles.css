@@ -3953,3 +3953,11 @@ body:not(.est-admin) [data-poste="ts"], body:not(.est-admin) [data-hr-vue="ts"] 
 .sec-faites summary { cursor: pointer; color: var(--fg-doux); padding: 6px 0; }
 .sec-faites .sec-ligne { opacity: .75; }
 .badge-ligne.rouge { background: var(--rouge); color: #fff; }
+/* Fiche de la carte : coordonnées pour le rapport d'accident (longitude puis latitude, en degrés, minutes, secondes) */
+.fs-gps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.fs-gps-titre { grid-column: 1 / -1; color: var(--fg-doux); font-size: .85rem; font-weight: 700; }
+.fs-gps-champ { display: grid; gap: 2px; text-align: left; border: 1.5px solid #2E7D32; background: #F3FBF1; color: #1B3D1E; border-radius: 10px; padding: 7px 10px; cursor: pointer; font: inherit; }
+.fs-gps-champ small { font-size: .72rem; font-weight: 700; color: #2E7D32; }
+.fs-gps-champ b { font-family: var(--f-mono, ui-monospace, monospace); font-size: .92rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fs-gps-champ { background: #10261A; color: #D9F2DC; border-color: #4CAF50; } :root:not([data-theme="light"]) .fs-gps-champ small { color: #81C784; } }
+html[data-style="nuit"] .fs-gps-champ { background: #10261A; color: #D9F2DC; border-color: #4CAF50; }
