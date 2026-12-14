@@ -3984,3 +3984,22 @@ html[data-style="nuit"] .fs-gps-champ { background: #10261A; color: #D9F2DC; bor
 .ct-noms-puces::-webkit-scrollbar { display: none; }
 .ct-noms-puces .puce { flex: none; border: 1px solid var(--ligne); background: var(--surface); color: inherit; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .ct-noms-puces .puce.actif { background: var(--marque); color: #fff; border-color: var(--marque); }
+/* Rapport d'activité */
+#vue-activite.ios-seul #act-zone, #vue-activite.ios-seul #act-verrou, #vue-activite.ios-seul #act-maj { display: none !important; }
+.act-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.act-nav h3 { text-transform: capitalize; font-size: 1.2rem; text-align: center; flex: 1; }
+.act-resume { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.act-resume div { background: var(--surface); border: 1px solid var(--ligne); border-radius: 14px; padding: 10px 12px; display: grid; }
+.act-resume b { font-size: 1.3rem; } .act-resume small { color: var(--fg-doux); font-size: .78rem; }
+.act-ajout { display: grid; gap: 8px; margin-bottom: 12px; }
+.act-liste { display: grid; gap: 8px; margin-bottom: 12px; }
+.act-item { background: var(--surface); border: 1.5px solid #2E7D32; border-radius: 14px; padding: 12px 14px; display: grid; gap: 4px; }
+.act-num { font-family: var(--f-mono, ui-monospace, monospace); font-weight: 800; font-size: 1.15rem; letter-spacing: .02em; }
+.act-heures { font-weight: 700; } .act-heures span { color: var(--fg-doux); font-weight: 600; }
+.act-note { color: var(--fg-doux); font-size: .9rem; }
+.act-btns { display: flex; gap: 16px; }
+.act-copier { width: 100%; margin-bottom: 8px; }
+.act-h2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sc-act-lien { display: none; margin: -4px 0 12px; font-weight: 700; }
+body.est-admin .sc-act-lien { display: inline-block; }
+#vue-statscsr.ios-seul .sc-act-lien { display: none !important; }

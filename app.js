@@ -9,7 +9,7 @@
   const estAppIOS = /PoliceManagementApp/.test(navigator.userAgent);
   // Historique des constats et Statistiques CSR : offerts seulement dans l'app iPhone / iPad (stockage local protégé par iOS)
   const surAppIOS = () => !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.registre);
-  const VUES_IOS_SEUL = ["constats", "statscsr", "calepin"];
+  const VUES_IOS_SEUL = ["constats", "statscsr", "calepin", "activite"];
   // Effet de verre allégé sur les appareils modestes (flou moins coûteux)
   try { if ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4 && !/iPhone|iPad|Mac/.test(navigator.userAgent))) document.documentElement.classList.add("verre-leger"); } catch { /* facultatif */ }
   // App iOS « glass » : les barres (haut et onglets) sont natives, le site cache les siennes
@@ -660,7 +660,7 @@
     document.body.classList.toggle("a-convention", accesConvention());
     if (depart === "convention" && p.role !== "admin") await chargerMaConvention(); else chargerMaConvention();
     signalerActivite();
-    afficherVue(["accueil", "csr", "carte", "corps", "meteo", "paie", "horaire", "messages", "compte", "reglages", "aide", "admin", "forum", "idees", "convention", "feuille", "soutien", "apropos", "fonctions", "entreprises", "comparatif", "constats", "statscsr", "calepin"].includes(depart) && (depart !== "admin" || p.role === "admin") && (depart !== "convention" || accesConvention()) ? depart : "accueil");
+    afficherVue(["accueil", "csr", "carte", "corps", "meteo", "paie", "horaire", "messages", "compte", "reglages", "aide", "admin", "forum", "idees", "convention", "feuille", "soutien", "apropos", "fonctions", "entreprises", "comparatif", "constats", "statscsr", "calepin", "activite"].includes(depart) && (depart !== "activite" || p.role === "admin") && (depart !== "admin" || p.role === "admin") && (depart !== "convention" || accesConvention()) ? depart : "accueil");
     chargerCorps();
     etat.paie = undefined; chargerPaie().catch(() => {});
     compterMessages();
@@ -684,7 +684,7 @@
   /* ---------------- Confirmation du courriel ----------------
      Un policier approuvé entre dans l'app même sans avoir confirmé son courriel,
      mais la carte, le CSR et les territoires restent verrouillés jusqu'à la confirmation. */
-  const VUES_VERROU = ["csr", "carte", "corps", "feuille", "constats", "statscsr", "calepin"];
+  const VUES_VERROU = ["csr", "carte", "corps", "feuille", "constats", "statscsr", "calepin", "activite"];
   const courrielVerifie = () => !!(etat.profil && etat.profil.courriel_verifie_le);
   async function verifierCourriel() {
     if (!etat.profil || etat.profil.courriel_verifie_le) return;
@@ -1610,6 +1610,7 @@ Question : ${question}
     if (nom === "constats") initConstats();
     if (nom === "statscsr" && surAppIOS()) initStatsCsr();
     if (nom === "calepin" && surAppIOS()) initCalepin();
+    if (nom === "activite") { if (!estAdmin()) { afficherVue("accueil"); return; } if (surAppIOS()) initActivite(); }
     if (nom === "carte") {
       // Leaflet est chargé seulement quand la carte sert (premier affichage plus rapide)
       if (!etat.carte && !etat.placer) etat.placer = (...args) => { etat.placerAttente = args; };
@@ -1771,7 +1772,7 @@ Question : ${question}
     }
     if (appIOSAncienne && ["carte", "corps", "meteo"].includes(v)) return "carte";
     if ((v === "horaire" && hr.onglet === "stats" && contexteStats() === "paie") || v === "convention") return "paie";
-    if (["forum", "feuille", "messages", "idees", "entreprises", "soutien", "reglages", "compte", "apropos", "comparatif", "constats", "statscsr", "calepin", "groupes"].includes(v)) return "fonctions"; // l'onglet Poste est remplacé par Fonctionnalités
+    if (["forum", "feuille", "messages", "idees", "entreprises", "soutien", "reglages", "compte", "apropos", "comparatif", "constats", "statscsr", "calepin", "activite", "groupes"].includes(v)) return "fonctions"; // l'onglet Poste est remplacé par Fonctionnalités
     if (v === "horaire" && (hr.onglet === "poste" || hr.onglet === "ts")) return "horaire";
     if (["csr", "carte", "corps", "meteo"].includes(v)) return "csr";
     return v;
@@ -2775,6 +2776,7 @@ Question : ${question}
   /* Accueil : 4 raccourcis choisis par chaque membre (gardés sur l'appareil) */
   const RACC_ACCUEIL = {
     csr: { t: "Chercher un article", s: "Lois et règlements", i: '<path d="M5 4h10l4 4v12H5zM15 4v4h4M8 12h8M8 16h6"/>' },
+    activite: { admin: true, t: "Rapport d'activité (bêta)", s: "Cartes d'appel et heures de la journée", i: '<path d="M8 3h8v3H8zM6 5H5v16h14V5h-1M9 11h6M9 15h4"/>' },
     calepin: { t: "Calepin", s: "Vos notes, sur cet appareil seulement", i: '<path d="M6 3h11a1 1 0 011 1v16a1 1 0 01-1 1H6zM9 3v18M12 8h3M12 12h3"/>' },
     statscsr: { t: "Statistiques CSR", s: "Constats émis et annulés, jour par jour", i: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>' },
     constats: { t: "Historique des constats", s: "Photo du constat, sur l'appareil seulement", i: '<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 11h6M9 15h4"/><circle cx="17.5" cy="17.5" r="3.2"/><path d="M17.5 16v1.5l1 .8"/>', constats: true },
@@ -2822,7 +2824,7 @@ Question : ${question}
   const GROUPES_FONCTIONS_NAV2 = [
     ["Horaire", ["groupes", "commun", "heures", "posteh", "tsposte", "betaposte"]],
     ["Paie", ["paie", "banques", "ts", "depenses", "retraite", "convention", "comparatif"]],
-    ["Terrain", ["calepin", "vitesse", "meteo", "corps", "position", "constats", "statscsr"]],
+    ["Terrain", ["calepin", "vitesse", "meteo", "corps", "position", "constats", "statscsr", "activite"]],
     ["Mon poste", ["feuille", "forum", "idees"]],
     ["Pour moi", ["entreprises", "soutien"]],
     ["Mon compte et réglages", ["reglages", "compte", "apropos"]],
@@ -3147,6 +3149,7 @@ Question : ${question}
     if (cible === "constats") { afficherVue("constats"); return; }
     if (cible === "statscsr") { afficherVue("statscsr"); return; }
     if (cible === "calepin") { afficherVue("calepin"); return; }
+    if (cible === "activite") { if (estAdmin()) afficherVue("activite"); return; }
     if (cible === "position") { afficherVue("carte"); setTimeout(() => $("#btn-position").click(), 300); return; }
     if (cible === "paie" || MODES_PAIE.includes(cible)) { ouvrirPaie(cible === "paie" ? (estSQ() ? "paie" : "ts") : cible); return; }
     afficherVue(cible);
@@ -8505,6 +8508,128 @@ Format :
     if (calp.minuteur) { clearTimeout(calp.minuteur); appelRegistre("ecrire", { fichier: "calepin", donnees: JSON.stringify(calp.donnees) }).catch(() => {}); }
     calp.donnees = null; calp.ouverte = null;
     if (etat.vue === "calepin") calEtat("verrou");
+  });
+
+  /* ---------------- Rapport d'activité quotidien (bêta, administrateur, app iPhone et iPad seulement) ----------------
+     Photo d'une carte d'appel : seul le numéro de carte (ex. 06-261206-0200) est gardé, avec les heures inscrites par le policier.
+     La photo et tout le reste du texte (noms, téléphones, adresses) sont oubliés aussitôt. Gardé sur l'appareil seulement
+     (fichier chiffré par iOS, hors iCloud, Face ID). Effacé automatiquement chaque dimanche à minuit (nouvelle semaine). */
+  const act = { donnees: null, jour: null, edition: null, minuteur: null };
+  const actDispo = async () => { try { const e = await appelRegistre("etat"); return !!(e && Array.isArray(e.fichiers) && e.fichiers.includes("activite")); } catch { return false; } };
+  const actLundi = () => { const d = new Date(); d.setHours(0, 0, 0, 0); const j = (d.getDay() + 6) % 7; d.setDate(d.getDate() - j); return actIso(d); }; // lundi
+  function actIso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+  function actPurger() { // garde seulement la semaine en cours (lundi à dimanche)
+    const lundi = actLundi(), avant = act.donnees.entrees.length;
+    act.donnees.entrees = act.donnees.entrees.filter((x) => x.jour >= lundi);
+    return avant !== act.donnees.entrees.length;
+  }
+  function actEtat(v) { $("#act-verrou").hidden = v !== "verrou"; $("#act-maj").hidden = v !== "maj"; $("#act-zone").hidden = v !== "ok"; }
+  async function initActivite() {
+    if (!(await actDispo())) { actEtat("maj"); return; }
+    if (!act.donnees) {
+      actEtat("verrou");
+      try {
+        await appelRegistre("deverrouiller");
+        const t = await appelRegistre("lire", { fichier: "activite" });
+        const d = t && t !== "[]" ? JSON.parse(t) : null;
+        act.donnees = d && Array.isArray(d.entrees) ? d : { v: 1, entrees: [] };
+      } catch { return; }
+      if (actPurger()) actSauver(true);
+    }
+    act.jour ||= actIso(new Date());
+    actEtat("ok"); rendreActivite();
+  }
+  function actSauver(tout = false) {
+    clearTimeout(act.minuteur);
+    const ecrire = () => act.donnees && appelRegistre("ecrire", { fichier: "activite", donnees: JSON.stringify(act.donnees) }).catch(() => toast("Enregistrement impossible sur cet appareil."));
+    if (tout) ecrire(); else act.minuteur = setTimeout(ecrire, 300);
+  }
+  const actMin = (h) => { const m = /^(\d{1,2}):(\d{2})$/.exec(h || ""); return m ? +m[1] * 60 + +m[2] : null; };
+  const actDuree = (a, b) => { const x = actMin(a), y = actMin(b); if (x == null || y == null) return null; return (y - x + 1440) % 1440; }; // passe minuit
+  const actHm = (m) => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
+  function rendreActivite() {
+    const j = act.jour, d = new Date(j + "T12:00:00");
+    $("#act-jour").textContent = d.toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" });
+    $("#act-suiv").disabled = j >= actIso(new Date());
+    $("#act-prec").disabled = j <= actLundi();
+    const l = act.donnees.entrees.filter((x) => x.jour === j).sort((a, b) => (a.debut || "99").localeCompare(b.debut || "99"));
+    const total = l.reduce((t, x) => t + (actDuree(x.debut, x.fin) || 0), 0);
+    // Lien avec les statistiques CSR (si elles sont ouvertes) : constats émis ce jour-là
+    let nbConstats = null;
+    try { if (typeof scNatif !== "undefined" && scNatif) { const ds = JSON.parse(scNatif); nbConstats = Object.values(ds.constats || {}).filter((c) => c.d === j && c.s !== "a").length; } } catch { /* facultatif */ }
+    $("#act-resume").innerHTML = `<div><b>${l.length}</b><small>carte${l.length > 1 ? "s" : ""} d'appel</small></div><div><b>${total ? actHm(total) : "—"}</b><small>heures inscrites</small></div>${nbConstats != null ? `<div><b>${nbConstats}</b><small>constat${nbConstats > 1 ? "s" : ""} émis</small></div>` : ""}`;
+    $("#act-liste").innerHTML = l.length ? l.map((x) => { const m = actDuree(x.debut, x.fin); return `<div class="act-item">
+        <div class="act-num">${esc(x.carte)}</div>
+        <div class="act-heures">${esc(x.debut || "--:--")} – ${esc(x.fin || "--:--")}${m != null ? ` <span>· ${actHm(m)}</span>` : ""}</div>
+        ${x.note ? `<div class="act-note">${esc(x.note)}</div>` : ""}
+        <div class="act-btns"><button type="button" class="lien" data-act-mod="${x.id}">Modifier</button><button type="button" class="lien" data-act-copier="${esc(x.carte)}">Copier le numéro</button></div></div>`; }).join("")
+      : `<p class="aide act-vide">Aucune carte d'appel ce jour-là. Photographiez une carte d'appel pour l'ajouter.</p>`;
+    $$("[data-act-mod]").forEach((b) => b.addEventListener("click", () => actEditer(act.donnees.entrees.find((x) => x.id === b.dataset.actMod))));
+    $$("[data-act-copier]").forEach((b) => b.addEventListener("click", () => copier(b.dataset.actCopier)));
+  }
+  function actEditer(x, carte = "") {
+    act.edition = x ? x.id : null;
+    $("#act-f-titre").textContent = x ? "Modifier la carte d'appel" : "Nouvelle carte d'appel";
+    $("#act-carte").value = x ? x.carte : carte;
+    const maintenant = new Date(); const hhmm = `${String(maintenant.getHours()).padStart(2, "0")}:${String(maintenant.getMinutes()).padStart(2, "0")}`;
+    $("#act-debut").value = x ? x.debut || "" : "";
+    $("#act-fin").value = x ? x.fin || "" : "";
+    $("#act-debut").placeholder = hhmm;
+    $("#act-note").value = x ? x.note || "" : "";
+    $("#act-suppr").hidden = !x;
+    $("#act-voile").hidden = false;
+    setTimeout(() => (carte || x ? $("#act-debut") : $("#act-carte")).focus(), 60);
+  }
+  const RX_CARTE = /\b(\d{2})\s*[-–—]\s*(\d{6})\s*[-–—]\s*(\d{4})\b/;
+  async function actPhoto(f) {
+    const etatP = $("#act-photo-etat");
+    etatP.textContent = "Lecture de la photo…";
+    let numero = "";
+    try {
+      const canvas = await preparerPhoto(f);
+      const lignes = await lireTextePhoto(canvas);
+      // On ne garde que le numéro de carte; tout le reste du texte est ignoré
+      for (const l of lignes || []) { const m = RX_CARTE.exec(String(l.t || "").replace(/[Oo]/g, "0")); if (m) { numero = `${m[1]}-${m[2]}-${m[3]}`; break; } }
+      if (!numero) { const tout = (lignes || []).map((l) => l.t).join(" ").replace(/[Oo]/g, "0"); const m = RX_CARTE.exec(tout); if (m) numero = `${m[1]}-${m[2]}-${m[3]}`; }
+    } catch { /* lecture impossible */ }
+    etatP.textContent = numero ? `Numéro trouvé : ${numero}. Inscrivez maintenant les heures.` : "Numéro de carte introuvable sur la photo : inscrivez-le à la main.";
+    actEditer(null, numero);
+  }
+  $("#act-photo").addEventListener("click", () => $("#act-photo-fichier").click());
+  $("#act-galerie").addEventListener("click", () => $("#act-photo-galerie").click());
+  ["#act-photo-fichier", "#act-photo-galerie"].forEach((sel) => $(sel).addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) actPhoto(f); }));
+  $("#act-manuel").addEventListener("click", () => actEditer(null));
+  $("#act-fermer").addEventListener("click", () => ($("#act-voile").hidden = true));
+  $("#act-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const carte = $("#act-carte").value.trim().toUpperCase();
+    if (!carte) return toast("Inscrivez le numéro de la carte d'appel.");
+    const fiche = { carte, debut: $("#act-debut").value, fin: $("#act-fin").value, note: $("#act-note").value.trim().slice(0, 300) };
+    if (act.edition) act.donnees.entrees = act.donnees.entrees.map((x) => (x.id === act.edition ? { ...x, ...fiche } : x));
+    else act.donnees.entrees.push({ id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())), jour: act.jour, ...fiche });
+    actSauver(true); $("#act-voile").hidden = true; rendreActivite();
+  });
+  $("#act-suppr").addEventListener("click", (e) => {
+    const b = e.currentTarget;
+    if (b.dataset.confirme !== "1") { b.dataset.confirme = "1"; b.textContent = "Confirmer la suppression"; setTimeout(() => { if (b.isConnected) { b.dataset.confirme = ""; b.textContent = "Supprimer"; } }, 4000); return; }
+    b.dataset.confirme = ""; b.textContent = "Supprimer";
+    act.donnees.entrees = act.donnees.entrees.filter((x) => x.id !== act.edition); actSauver(true); $("#act-voile").hidden = true; rendreActivite();
+  });
+  const actDecaler = (n) => { const d = new Date(act.jour + "T12:00:00"); d.setDate(d.getDate() + n); act.jour = actIso(d); rendreActivite(); };
+  $("#act-prec").addEventListener("click", () => actDecaler(-1));
+  $("#act-suiv").addEventListener("click", () => actDecaler(1));
+  $("#act-copier").addEventListener("click", () => {
+    const l = act.donnees.entrees.filter((x) => x.jour === act.jour).sort((a, b) => (a.debut || "99").localeCompare(b.debut || "99"));
+    if (!l.length) return toast("Aucune carte d'appel ce jour-là.");
+    const total = l.reduce((t, x) => t + (actDuree(x.debut, x.fin) || 0), 0);
+    copier([`Rapport d'activité — ${$("#act-jour").textContent}`, ...l.map((x) => `${x.carte}  ${x.debut || "--:--"}–${x.fin || "--:--"}${actDuree(x.debut, x.fin) != null ? ` (${actHm(actDuree(x.debut, x.fin))})` : ""}${x.note ? ` — ${x.note}` : ""}`), `Total : ${actHm(total)}`].join("\n"));
+  });
+  $("#act-ouvrir").addEventListener("click", () => initActivite());
+  $("#sc-act-lien").addEventListener("click", () => afficherVue("activite"));
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden || !act.donnees) return;
+    act.donnees = null; $("#act-voile").hidden = true;
+    if (etat.vue === "activite") actEtat("verrou");
   });
 
   async function initConstats() {

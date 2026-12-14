@@ -35,7 +35,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://skafnhlxlptmykboqzfq.supabase.co" crossorigin>
   <link rel="stylesheet" href="assets/polices/polices.css">
-  <link rel="stylesheet" href="styles.css?v=202612141452">
+  <link rel="stylesheet" href="styles.css?v=202612141500">
 </head>
 <body>
   <!-- Chargement -->
@@ -678,6 +678,25 @@
     <!-- Vue CSR -->
     <!-- Historique des constats : onglet à part (app iPhone et iPad : Face ID natif; site, app web et Android : chiffré dans le navigateur) -->
     <!-- Statistiques CSR : constats émis et annulés ou retirés, jour par jour (sur l'appareil seulement) -->
+    <section id="vue-activite" class="vue" hidden>
+      <div class="vue-tete"><h2>Rapport d'activité</h2><p class="ref">Vos cartes d'appel et vos heures de la journée, pour remplir votre rapport. Sur cet appareil seulement.</p></div>
+      <div class="panneau ios-seul-avis"><span class="ios-seul-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg></span><p><b>Uniquement disponible sur l'app iOS</b></p><p class="aide">Pour la sécurité, ces données restent seulement sur votre iPhone ou iPad, dans l'app Police Management. Rien n'est gardé dans le cloud.</p></div>
+      <div id="act-verrou" class="panneau sc-verrou" hidden><p><b>Votre rapport est protégé.</b> Il reste seulement sur cet appareil, dans l'app, et s'ouvre avec Face ID ou le code de l'appareil.</p><button type="button" class="btn-principal" id="act-ouvrir">Déverrouiller</button></div>
+      <div id="act-maj" class="panneau" hidden><p><b>Mettez l'app à jour</b> pour utiliser le rapport d'activité : cette version de l'app ne peut pas encore le garder sur l'appareil.</p></div>
+      <div id="act-zone" hidden>
+        <div class="act-nav"><button type="button" class="btn-icone" id="act-prec" aria-label="Jour précédent">‹</button><h3 id="act-jour"></h3><button type="button" class="btn-icone" id="act-suiv" aria-label="Jour suivant">›</button></div>
+        <div class="act-resume" id="act-resume"></div>
+        <div class="panneau act-ajout">
+          <div class="photo-choix"><button type="button" class="btn-principal" id="act-photo">Photographier une carte d'appel</button><button type="button" class="btn-secondaire" id="act-galerie">Choisir une photo</button></div>
+          <input type="file" id="act-photo-fichier" accept="image/*" capture="environment" hidden><input type="file" id="act-photo-galerie" accept="image/*" hidden>
+          <p class="aide" id="act-photo-etat">La photo est lue sur cet appareil, puis oubliée : seul le numéro de la carte d'appel est gardé. Les noms, téléphones et adresses sont ignorés.</p>
+          <button type="button" class="lien" id="act-manuel">+ Ajouter à la main</button>
+        </div>
+        <div id="act-liste" class="act-liste"></div>
+        <button type="button" class="btn-secondaire act-copier" id="act-copier">Copier le résumé de la journée</button>
+        <p class="aide">Effacé automatiquement chaque dimanche à minuit. Jamais envoyé à Police Management ni sauvegardé dans iCloud.</p>
+      </div>
+    </section>
     <section id="vue-calepin" class="vue" hidden>
       <div class="vue-tete"><h2>Calepin</h2><p class="ref">Vos notes, gardées seulement sur cet appareil.</p></div>
       <div class="panneau ios-seul-avis"><span class="ios-seul-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg></span><p><b>Uniquement disponible sur l'app iOS</b></p><p class="aide">Pour la sécurité, ces données restent seulement sur votre iPhone ou iPad, dans l'app Police Management. Rien n'est gardé dans le cloud.</p></div>
@@ -697,6 +716,7 @@
     </section>
     <section id="vue-statscsr" class="vue" hidden>
       <div class="vue-tete"><h2>Statistiques CSR</h2><p class="ref">Vos constats émis et annulés ou retirés, jour par jour. Sur cet appareil seulement.</p></div>
+      <button type="button" class="lien sc-act-lien" id="sc-act-lien">Rapport d'activité du jour ›</button>
       <div class="panneau ios-seul-avis"><span class="ios-seul-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg></span><p><b>Uniquement disponible sur l'app iOS</b></p><p class="aide">Pour la sécurité, ces données restent seulement sur votre iPhone ou iPad, dans l'app Police Management. Rien n'est gardé dans le cloud.</p></div>
       <div id="sc-verrou" class="panneau sc-verrou" hidden><p><b>Vos statistiques sont protégées.</b> Elles restent seulement sur cet appareil, dans l'app, et s'ouvrent avec Face ID ou le code de l'appareil.</p><button type="button" class="btn-principal" id="sc-ouvrir">Déverrouiller</button></div>
       <div class="panneau sc-lire">
@@ -2554,6 +2574,21 @@
       </form>
     </section>
   </div>
+  <div id="act-voile" class="voile" hidden>
+    <section class="fiche-compte" role="dialog" aria-modal="true" aria-labelledby="act-f-titre">
+      <button class="btn-icone fermer" id="act-fermer" aria-label="Fermer">✕</button>
+      <h3 class="titre-voile" id="act-f-titre">Nouvelle carte d'appel</h3>
+      <form id="act-form" class="formulaire">
+        <label for="act-carte">Numéro de la carte d'appel</label>
+        <input id="act-carte" required maxlength="30" autocomplete="off" spellcheck="false" inputmode="numeric" placeholder="Ex. 06-261206-0200">
+        <div class="act-h2"><div><label for="act-debut">Heure de début</label><input type="time" id="act-debut"></div><div><label for="act-fin">Heure de fin</label><input type="time" id="act-fin"></div></div>
+        <label for="act-note">Note <span class="aide">(facultatif, sans renseignement sur une personne)</span></label>
+        <input id="act-note" maxlength="300" autocomplete="off">
+        <button type="submit" class="btn-principal">Enregistrer</button>
+        <button type="button" class="btn-danger" id="act-suppr" hidden>Supprimer</button>
+      </form>
+    </section>
+  </div>
   <div id="ct-voile" class="voile" hidden>
     <section class="fiche-compte" role="dialog" aria-modal="true" aria-labelledby="ct-titre">
       <button class="btn-icone fermer" id="ct-fermer" aria-label="Fermer">✕</button>
@@ -2786,10 +2821,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=202612141452"></script>
+  <script src="config.js?v=202612141500"></script>
   <script src="assets/lib/supabase-2.45.4.js"></script>
-  <script src="i18n.js?v=202612141452"></script>
-  <script src="saison.js?v=202612141452"></script>
-  <script src="app.js?v=202612141452"></script>
+  <script src="i18n.js?v=202612141500"></script>
+  <script src="saison.js?v=202612141500"></script>
+  <script src="app.js?v=202612141500"></script>
 </body>
 </html>
