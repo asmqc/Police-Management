@@ -9730,7 +9730,9 @@ Format :
         if (res.district) cases.push(["District judiciaire", res.district]);
         if (route) cases.push(["Autoroute", route]);
         if (kmCase) cases.push(["Kilométrage", kmCase]);
-        return cases.length ? `<div class="fs-gps fs-cases">${cases.map(([a2, b2]) => `<button type="button" class="fs-gps-champ" data-copier-code="${esc(b2)}"><small>${a2}</small><b>${esc(b2)}</b></button>`).join("")}</div>` : "";
+        // Hors autoroute : l'adresse exacte du point (arrive après coup)
+        const caseAdr = !route ? `<button type="button" class="fs-gps-champ fs-case-adr" data-adresse-case><small>Adresse</small><b>Recherche de l'adresse…</b></button>` : "";
+        return cases.length || caseAdr ? `<div class="fs-gps fs-cases">${caseAdr}${cases.map(([a2, b2]) => `<button type="button" class="fs-gps-champ" data-copier-code="${esc(b2)}"><small>${a2}</small><b>${esc(b2)}</b></button>`).join("")}</div>` : "";
       })()}
       ${r1Sq ? `<div class="fs-gps"><span class="fs-gps-titre">R1 électronique</span>
         <button type="button" class="fs-gps-champ" data-copier-code="${esc(lonDms)}"><small>Longitude</small><b>${esc(lonDms)}</b></button>
@@ -9745,8 +9747,15 @@ Format :
     $("[data-fs-copier]", f).addEventListener("click", () => copier(resume));
     $("[data-fs-partager]", f).addEventListener("click", () => partagerPoint(res.lat, res.lon, titre));
     $$("[data-copier-code]", f).forEach((b) => b.addEventListener("click", () => copier(b.dataset.copierCode)));
-    const cible = $("[data-adresse-lieu]", f);
-    if (cible) adresseComplete(res.lat, res.lon).then((a) => {
+    const cible = $("[data-adresse-lieu]", f), caseAdr = $("[data-adresse-case]", f);
+    const pAdr = (cible || caseAdr) ? adresseComplete(res.lat, res.lon) : null; // une seule recherche pour la case et les détails
+    if (caseAdr) pAdr.then((a) => {
+      if (!caseAdr.isConnected) return;
+      const t = a && a.complet ? [a.rue, [a.ville, a.cp].filter(Boolean).join(" ")].filter(Boolean).join(", ") || a.complet : "";
+      $("b", caseAdr).textContent = t || "Aucune adresse civique à cet endroit";
+      if (t) caseAdr.addEventListener("click", () => copier(a.complet));
+    }).catch(() => { if (caseAdr.isConnected) $("b", caseAdr).textContent = "Adresse non disponible pour le moment"; });
+    if (cible) pAdr.then((a) => {
       if (!cible.isConnected) return;
       if (!a || !a.complet) { cible.textContent = "Aucune adresse civique à cet endroit"; return; }
       cible.innerHTML = `${esc(a.rue || "")}${a.rue ? "<br>" : ""}${esc([a.ville, a.province ? `(${a.province})` : ""].filter(Boolean).join(" "))}${a.cp ? `<br><b class="code-postal">${esc(a.cp)}</b>` : ""} <button class="lien" data-copier-adr>Copier</button>`;

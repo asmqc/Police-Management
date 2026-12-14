@@ -3964,3 +3964,4 @@ html[data-style="nuit"] .fs-gps-champ { background: #10261A; color: #D9F2DC; bor
 .fs-cases { margin-top: 10px; }
 .fs-cases .fs-gps-champ b { white-space: normal; font-family: inherit; font-weight: 800; }
 .fs-cases { gap: 6px; } .fs-cases .fs-gps-champ { padding: 5px 9px; } .fs-cases .fs-gps-champ b { font-size: .9rem; line-height: 1.25; }
+.fs-case-adr { grid-column: 1 / -1; }
