@@ -7,6 +7,8 @@
   const FEUILLE_OFFERTE = false;
   // Ouvert dans l'app iPhone/iPad (WKWebView) : l'app ajoute « PoliceManagementApp » à l'identifiant du navigateur
   const estAppIOS = /PoliceManagementApp/.test(navigator.userAgent);
+  const pontNotifs = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.notifs;
+  const notifsLocalesVoulues = () => { try { return localStorage.getItem("pm-notifs-locales") === "1"; } catch { return false; } };
   // Historique des constats et Statistiques CSR : offerts seulement dans l'app iPhone / iPad (stockage local protégé par iOS)
   const surAppIOS = () => !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.registre);
   const VUES_IOS_SEUL = ["constats", "statscsr", "calepin", "activite"];
@@ -2265,9 +2267,14 @@ Question : ${question}
   async function majBlocsNotif() {
     const blocs = $$("[data-notif]");
     let etatTxt, libelle, actif = false, desactive = false;
-    if (estAppIOS) {
-      etatTxt = "Les notifications ne sont pas encore offertes dans l'app iPhone et iPad. Pour les recevoir, utilisez le site ajouté à l'écran d'accueil.";
-      libelle = "Bientôt"; desactive = true;
+    if (estAppIOS && pontNotifs) {
+      const st = await pontNotifs.postMessage({ action: "etat" }).catch(() => "a-demander");
+      actif = notifsLocalesVoulues() && st === "permis";
+      if (st === "refuse") { etatTxt = "Notifications bloquées. Autorisez-les dans Réglages › Notifications › Police Management."; libelle = "Bloquées"; desactive = true; }
+      else { etatTxt = actif ? "Activées : rappel avant chaque quart, question sur le TS et jour de paie, planifiés par votre iPhone." : "Rappel avant chaque quart, question sur le TS et jour de paie, même app fermée."; libelle = actif ? "Désactiver" : "Activer"; }
+    } else if (estAppIOS) {
+      etatTxt = "Mettez l'app à jour pour recevoir les notifications sur iPhone et iPad.";
+      libelle = "Mettre à jour"; desactive = true;
     } else if (!pushPossible()) {
       if (estIOS() && !estInstallee()) { etatTxt = "Sur iPhone, ajoutez d'abord l'app à l'écran d'accueil (tuile App de l'accueil), puis ouvrez-la à partir de son icône."; libelle = "Comment faire"; }
       else { etatTxt = "Ce navigateur ne permet pas les notifications."; libelle = "Non offert"; desactive = true; }
@@ -2292,6 +2299,20 @@ Question : ${question}
     if ($("#notif-prefs")) { $("#notif-prefs").hidden = !actif; if (actif) chargerPrefsNotif().catch(() => {}); }
   }
   async function basculerNotifications() {
+    if (estAppIOS && pontNotifs) {
+      if (notifsLocalesVoulues()) {
+        try { localStorage.setItem("pm-notifs-locales", "0"); } catch { /* facultatif */ }
+        await pontNotifs.postMessage({ action: "tout-retirer" }).catch(() => {});
+        toast("Notifications désactivées sur cet appareil.");
+      } else {
+        const st = await pontNotifs.postMessage({ action: "demander" }).catch(() => "refuse");
+        if (st !== "permis") { toast("Autorisez les notifications dans Réglages › Notifications › Police Management."); majBlocsNotif(); return; }
+        try { localStorage.setItem("pm-notifs-locales", "1"); } catch { /* facultatif */ }
+        planifierNotifsLocales();
+        toast("Notifications activées sur cet appareil.");
+      }
+      majBlocsNotif(); return;
+    }
     if (!pushPossible()) {
       if (estIOS() && !estInstallee()) afficherVue("aide");
       return;
@@ -2962,6 +2983,7 @@ Question : ${question}
   $("#pop-rabais").addEventListener("click", (e) => { if (e.target.id === "pop-rabais") fermerPopRabais(); });
   async function initAccueil() {
     majBandeauSecurite();
+    planifierNotifsLocales();
     majParrainage();
     if (!planifierPopInstaller()) planifierPopRabais(); // une seule fenêtre à la fois
     const p = etat.profil;
@@ -3589,7 +3611,40 @@ Question : ${question}
     if (error) throw error;
   }
 
-  function rendreHoraire() { const r = rendreHoraireBase(); try { horaireNav2(); majCommunsVisibles(); } catch (e) { console.warn(e); } return r; }
+  function rendreHoraire() { const r = rendreHoraireBase(); try { horaireNav2(); majCommunsVisibles(); } catch (e) { console.warn(e); } planifierNotifsLocales(); return r; }
+  /* ---------------- Notifications de l'app iPhone (locales) ----------------
+     L'iPhone planifie lui-même les rappels à partir de l'horaire : rappel avant chaque quart, question « TS alimenté ? »
+     après un TS, jour de paie. Rien n'est envoyé à un serveur. Activées dans Réglages › Notifications. */
+  let minuteurNotifs = null;
+  function planifierNotifsLocales() {
+    if (!pontNotifs || !notifsLocalesVoulues()) return;
+    clearTimeout(minuteurNotifs);
+    minuteurNotifs = setTimeout(() => {
+      try {
+        if (!hr.config) return;
+        const liste = [], avantMin = (etat.profil && +etat.profil.rappel_quart_min) || 60, maintenant = Date.now();
+        const ts = (iso, h, plusJour = 0) => { const [H, M] = h.split(":").map(Number); const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + plusJour); d.setHours(H, M, 0, 0); return d.getTime(); };
+        for (let i = 0; i < 14; i++) {
+          const d = new Date(); d.setDate(d.getDate() + i);
+          const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          const q = quartDu(iso, hr);
+          const h = q.code && ["J", "S", "N"].includes(q.code) ? heuresJour(q.code, iso, hr) : null;
+          if (h) {
+            const t = ts(iso, h[0]) - avantMin * 60000;
+            if (t > maintenant) liste.push({ id: `quart-${iso}`, quand: t / 1000, titre: `Quart de ${QUARTS[q.code].nom.toLowerCase()} à ${h[0]}`,
+              corps: `Dans ${avantMin >= 60 ? `${Math.floor(avantMin / 60)} h${avantMin % 60 ? ` ${avantMin % 60}` : ""}` : `${avantMin} min`} · fin à ${h[1]}.`, lien: "horaire" });
+          }
+          if (alimOffert()) for (const [k, x] of (q.tsps || []).entries()) {
+            if (!x.debut || !x.fin) continue;
+            const t = ts(iso, x.fin, x.fin <= x.debut ? 1 : 0) + 10 * 60000;
+            if (t > maintenant) liste.push({ id: `ts-${iso}-${k}`, quand: t / 1000, titre: "TS terminé", corps: "Est-ce que le temps supplémentaire a été alimenté dans le système policier ?", lien: "horaire" });
+          }
+          if (estSQ() && estJourPaie(iso)) { const t = ts(iso, "08:00"); if (t > maintenant) liste.push({ id: `paie-${iso}`, quand: t / 1000, titre: "Jour de paie 💵", corps: "C'est jour de paie aujourd'hui.", lien: "horaire" }); }
+        }
+        pontNotifs.postMessage({ action: "planifier", liste: liste.sort((a, b) => a.quand - b.quand) }).catch(() => {});
+      } catch (e) { console.warn("notifications locales", e); }
+    }, 800);
+  }
   // Nouvelle barre : l'onglet Horaire montre seulement mon calendrier; le reste s'ouvre depuis ⋯
   function horaireNav2() {
     if (!nav2() || etat.vue !== "horaire" || $("#vue-horaire").classList.contains("ctx-paie")) return;
