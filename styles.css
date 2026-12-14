@@ -3961,3 +3961,6 @@ body:not(.est-admin) [data-poste="ts"], body:not(.est-admin) [data-hr-vue="ts"] 
 .fs-gps-champ b { font-family: var(--f-mono, ui-monospace, monospace); font-size: .92rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fs-gps-champ { background: #10261A; color: #D9F2DC; border-color: #4CAF50; } :root:not([data-theme="light"]) .fs-gps-champ small { color: #81C784; } }
 html[data-style="nuit"] .fs-gps-champ { background: #10261A; color: #D9F2DC; border-color: #4CAF50; }
+.fs-cases { margin-top: 10px; }
+.fs-cases .fs-gps-champ b { white-space: normal; font-family: inherit; font-weight: 800; }
+.fs-cases { gap: 6px; } .fs-cases .fs-gps-champ { padding: 5px 9px; } .fs-cases .fs-gps-champ b { font-size: .9rem; line-height: 1.25; }

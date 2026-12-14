@@ -9662,7 +9662,7 @@ Format :
       try {
         const dj = await charger("districts_judiciaires.json");
         const d = dj[String(res.muni.code).padStart(5, "0")];
-        if (d) lignes.push(["District judiciaire", esc(d)]);
+        if (d) { lignes.push(["District judiciaire", esc(d)]); res.district = d; }
       } catch { /* facultatif */ }
     }
     if (res.autoroutier) lignes.push(["Autoroute", `Patrouille : ${esc(res.autoroutier.NOM_UNIT)}`]);
@@ -9707,13 +9707,14 @@ Format :
       ? [...lignes, ["R1 électronique · longitude", `<span class="ref">${esc(lonDms)}</span> <button class="lien" data-copier-code="${esc(lonDms)}">Copier</button>`],
           ["R1 électronique · latitude", `<span class="ref">${esc(latDms)}</span> <button class="lien" data-copier-code="${esc(latDms)}">Copier</button>`]]
       : [...lignes, ["R1 manuscrite", `<span class="ref">${esc(dd)}</span> <button class="lien" data-copier-code="${esc(dd)}">Copier</button>`]];
-    let tete = `<h4 class="fs-titre">${esc(titre || "Ce point")}</h4>`, resume = "";
+    let tete = `<h4 class="fs-titre">${esc(titre || "Ce point")}</h4>`, resume = "", route = "", kmCase = "";
     if (res.borne && (res.autoroutier || res.borne.d <= 400)) {
       const [no, , dir] = res.borne.r, nr = nomRoute(no, rep), k = Math.round(res.borne.kmEstime * 10) / 10;
       const kmTxt = k % 1 ? k.toLocaleString("fr-CA", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : String(k);
       // même panneau vert que les bornes kilométriques (route en haut, kilomètre en gros)
       tete = `<div class="fs-tete"><span class="borne fs-borne"><small>${esc(nr.court)}</small><b>${esc(kmTxt)}</b></span>${dir ? `<span class="fs-dir"><small>Direction</small><b>${esc(dirNom(dir))}</b></span>` : ""}</div>${nr.long ? `<p class="fs-nom">${esc(nr.long)}</p>` : ""}`;
       resume = `${nr.court} km ${kmTxt}${dir ? " direction " + dirNom(dir) : ""}`;
+      route = nr.court + (dir ? ` ${dirNom(dir)}` : ""); kmCase = kmTxt;
     }
     const corps = res.corps ? { nom: res.corps.nom, c: res.corps.couleur } : res.sq ? { nom: "Sûreté du Québec", c: "var(--sq)", poste: res.sq.NOM_UNIT } : null;
     const muni = res.muni ? res.muni : res.municipalite ? { nom: res.municipalite.nom } : null;
@@ -9721,7 +9722,16 @@ Format :
     const ll = `${(+res.lat).toFixed(6)},${(+res.lon).toFixed(6)}`;
     f.innerHTML = `<button class="btn-icone fermer" aria-label="Fermer">✕</button>${tete}
       ${corps ? `<div class="fs-corps"><i style="background:${corps.c}"></i><span>${esc(corps.nom)}${corps.poste ? ` · ${esc(corps.poste)}` : ""}</span></div>` : `<div class="fs-corps"><span>Hors des territoires connus</span></div>`}
-      ${muni ? `<div class="fs-muni"><span>${esc(muni.nom)}</span>${muni.code ? `<button type="button" class="fs-code" data-copier-code="${esc(muni.code)}">${esc(muni.code)} · copier</button>` : ""}</div>` : ""}
+      ${(() => {
+        // Cases vertes (touchez pour copier) : municipalité, code municipal, district judiciaire, autoroute, kilométrage
+        const cases = [];
+        if (muni) cases.push(["Municipalité", muni.nom]);
+        if (muni && muni.code) cases.push(["Code municipal", muni.code]);
+        if (res.district) cases.push(["District judiciaire", res.district]);
+        if (route) cases.push(["Autoroute", route]);
+        if (kmCase) cases.push(["Kilométrage", kmCase]);
+        return cases.length ? `<div class="fs-gps fs-cases">${cases.map(([a2, b2]) => `<button type="button" class="fs-gps-champ" data-copier-code="${esc(b2)}"><small>${a2}</small><b>${esc(b2)}</b></button>`).join("")}</div>` : "";
+      })()}
       ${r1Sq ? `<div class="fs-gps"><span class="fs-gps-titre">R1 électronique</span>
         <button type="button" class="fs-gps-champ" data-copier-code="${esc(lonDms)}"><small>Longitude</small><b>${esc(lonDms)}</b></button>
         <button type="button" class="fs-gps-champ" data-copier-code="${esc(latDms)}"><small>Latitude</small><b>${esc(latDms)}</b></button></div>`
