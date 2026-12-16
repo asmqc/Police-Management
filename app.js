@@ -9384,7 +9384,31 @@ Format :
     $$("[data-ct-nom]").forEach((b) => b.addEventListener("click", () => { $("#ct-nom").value = b.dataset.ctNom; $$("[data-ct-nom]").forEach((x) => x.classList.toggle("actif", x === b)); }));
   }
   function choisirTypeConstat(t) { ct.type = t; $$("[data-ct-type]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.ctType === t))); }
-  function majCoordConstat() { $("#ct-coord").textContent = ct.lat != null ? `${ct.lat.toFixed(5)}, ${ct.lon.toFixed(5)}` : ""; $("#ct-position").textContent = ct.lat != null ? "Mettre à jour ma position" : "Ajouter ma position GPS"; }
+  function majCoordConstat() { $("#ct-coord").textContent = ct.lat != null ? `${ct.lat.toFixed(5)}, ${ct.lon.toFixed(5)}` : ""; $("#ct-position").textContent = ct.lat != null ? "Mettre à jour ma position" : "Ajouter ma position GPS"; majRepereLoc(); }
+  // Petite carte du formulaire : voir et placer le lieu de l'infraction (toucher la carte place le repère)
+  const ctLoc = { carte: null, repere: null };
+  function majRepereLoc(centrer = true) {
+    if (!ctLoc.carte || $("#ct-loc-zone").hidden) return;
+    if (ctLoc.repere) { ctLoc.carte.removeLayer(ctLoc.repere); ctLoc.repere = null; }
+    if (ct.lat != null) {
+      ctLoc.repere = L.marker([ct.lat, ct.lon], { icon: L.divIcon({ className: "ct-repere", html: "<span>●</span>", iconSize: [34, 34], iconAnchor: [17, 34] }) }).addTo(ctLoc.carte);
+      if (centrer) ctLoc.carte.setView([ct.lat, ct.lon], 16);
+    }
+  }
+  async function ouvrirLocConstat() {
+    const z = $("#ct-loc-zone"); z.hidden = false;
+    try { await chargerLeaflet(); } catch { toast("Carte indisponible pour le moment."); z.hidden = true; return; }
+    if (!ctLoc.carte) {
+      ctLoc.carte = L.map($("#ct-loc-carte"), { zoomControl: true, attributionControl: true });
+      if (!L.apple) L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap", className: "tuiles-plan" }).addTo(ctLoc.carte);
+      ctLoc.carte.setView([45.5, -73.6], 9);
+      ctLoc.carte.on("click", (e) => { ct.lat = Math.round(e.latlng.lat * 1e6) / 1e6; ct.lon = Math.round(e.latlng.lng * 1e6) / 1e6; majCoordConstat(); majRepereLoc(false); });
+    }
+    setTimeout(() => { ctLoc.carte.invalidateSize && ctLoc.carte.invalidateSize(); majRepereLoc(true); }, 80);
+    // Sans position : on part de la position actuelle si elle est connue
+    if (ct.lat == null && navigator.geolocation) navigator.geolocation.getCurrentPosition((p) => { if (ct.lat == null && ctLoc.carte) ctLoc.carte.setView([p.coords.latitude, p.coords.longitude], 15); }, () => {}, { timeout: 8000 });
+  }
+  $("#ct-localiser").addEventListener("click", () => { if ($("#ct-loc-zone").hidden) ouvrirLocConstat(); else $("#ct-loc-zone").hidden = true; });
   function editerConstat(c) {
     remplirArticlesCsr();
     ct.edition = c ? c.id : null;
@@ -9401,6 +9425,7 @@ Format :
     $("#ct-lieu").value = c ? c.lieu || "" : "";
     $("#ct-narration").value = c ? c.narration || "" : "";
     ct.lat = c && c.lat != null ? c.lat : null; ct.lon = c && c.lon != null ? c.lon : null;
+    $("#ct-loc-zone").hidden = true;
     majCoordConstat(); majArticleConstat();
     $("#ct-supprimer").hidden = !c;
     $$("#ct-form .ct-auto").forEach((x) => x.classList.remove("ct-auto"));

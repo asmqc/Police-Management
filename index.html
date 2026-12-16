@@ -35,7 +35,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://skafnhlxlptmykboqzfq.supabase.co" crossorigin>
   <link rel="stylesheet" href="assets/polices/polices.css">
-  <link rel="stylesheet" href="styles.css?v=202612161628">
+  <link rel="stylesheet" href="styles.css?v=202612161644">
 </head>
 <body>
   <!-- Chargement -->
@@ -2625,7 +2625,12 @@
         <textarea id="ct-lieu" rows="2" maxlength="300" placeholder="Ex. A-40 direction est, borne 112, Saint-Sulpice"></textarea>
         <div class="ct-position">
           <button type="button" class="btn-secondaire" id="ct-position">Ajouter ma position GPS</button>
+          <button type="button" class="btn-secondaire ct-loc-btn" id="ct-localiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Localiser sur la carte</button>
           <span class="aide" id="ct-coord"></span>
+        </div>
+        <div id="ct-loc-zone" class="ct-loc-zone" hidden>
+          <div id="ct-loc-carte" class="ct-loc-carte no-glisser"></div>
+          <p class="aide">Touchez la carte à l'endroit de l'infraction pour y placer le repère.</p>
         </div>
         <label for="ct-narration">Ma narration</label>
         <textarea id="ct-narration" rows="8" maxlength="8000" placeholder="Votre narration, sans nom, date de naissance, plaque ni numéro de permis."></textarea>
@@ -2823,10 +2828,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=202612161628"></script>
+  <script src="config.js?v=202612161644"></script>
   <script src="assets/lib/supabase-2.45.4.js"></script>
-  <script src="i18n.js?v=202612161628"></script>
-  <script src="saison.js?v=202612161628"></script>
-  <script src="app.js?v=202612161628"></script>
+  <script src="i18n.js?v=202612161644"></script>
+  <script src="saison.js?v=202612161644"></script>
+  <script src="app.js?v=202612161644"></script>
 </body>
 </html>

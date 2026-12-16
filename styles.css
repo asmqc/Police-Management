@@ -4013,3 +4013,7 @@ body.est-admin .sc-act-lien { display: inline-block; }
 .ct-repere { display: grid; place-items: center; }
 .ct-repere span { display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 17px 17px 17px 4px; transform: rotate(-45deg); background: #C62828; color: #fff; font-weight: 800; font-size: 11px; box-shadow: 0 2px 6px rgba(0,0,0,.35); border: 2px solid #fff; }
 .ct-repere span { transform: none; border-radius: 17px; }
+.ct-position { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ct-loc-btn { display: inline-flex; align-items: center; gap: 8px; } .ct-loc-btn svg { width: 18px; height: 18px; }
+.ct-loc-zone { margin: 4px 0 10px; } .ct-loc-zone[hidden] { display: none; }
+.ct-loc-carte { height: 260px; border-radius: 16px; overflow: hidden; border: 1px solid var(--ligne); background: #dfe7ea; }
