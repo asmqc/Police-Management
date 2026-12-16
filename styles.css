@@ -4017,3 +4017,6 @@ body.est-admin .sc-act-lien { display: inline-block; }
 .ct-loc-btn { display: inline-flex; align-items: center; gap: 8px; } .ct-loc-btn svg { width: 18px; height: 18px; }
 .ct-loc-zone { margin: 4px 0 10px; } .ct-loc-zone[hidden] { display: none; }
 .ct-loc-carte { height: 260px; border-radius: 16px; overflow: hidden; border: 1px solid var(--ligne); background: #dfe7ea; }
+/* Écran d'ouverture : bouton de secours si le chargement bloque */
+.intro-secours { margin-top: 22px; display: grid; gap: 10px; justify-items: center; color: #C9D4E3; font-size: .95rem; text-align: center; }
+.intro-secours button { font: inherit; font-weight: 800; color: #0A1230; background: #FFC53D; border: 0; border-radius: 999px; padding: 12px 22px; cursor: pointer; }

@@ -2,6 +2,25 @@
 (() => {
   "use strict";
 
+  // Filet de sécurité : si le démarrage échoue ou dure trop (ex. mise à jour du site en cours), l'écran d'ouverture
+  // propose de recharger au lieu de rester figé
+  (() => {
+    let montre = false;
+    const secours = (txt) => {
+      const intro = document.getElementById("intro");
+      if (!intro || montre) return;
+      montre = true;
+      const z = document.createElement("div");
+      z.className = "intro-secours";
+      z.innerHTML = `<p>${txt}</p><button type="button">Recharger l'app</button>`;
+      z.querySelector("button").addEventListener("click", () => { location.replace(location.pathname + "?r=" + Date.now() + location.hash); });
+      (intro.querySelector(".intro-centre") || intro).appendChild(z);
+    };
+    setTimeout(() => secours("Le chargement est plus long que prévu."), 12000);
+    window.addEventListener("error", () => setTimeout(() => secours("Une mise à jour est peut-être en cours."), 1500));
+    window.addEventListener("unhandledrejection", () => setTimeout(() => secours("Une mise à jour est peut-être en cours."), 1500));
+  })();
+
   const C = window.PE_CONFIG;
   // Feuille de poste retirée pour le moment (17 novembre 2026). Mettre true pour la remettre : rien n'a été effacé.
   const FEUILLE_OFFERTE = false;
