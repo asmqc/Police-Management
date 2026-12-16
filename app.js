@@ -9021,10 +9021,10 @@ Format :
       const r = analyserConstat(lignes || [], articlesCsr, codesMuni);
       const trouves = [];
       if (marquerAuto("#ct-numero", r.numero)) trouves.push("numéro" + (r.numeroIncertain ? " (à confirmer)" : ""));
-      // Seulement le numéro, l'infraction (article, codification, description) et l'emplacement : le reste est ignoré
+      // Seulement le numéro, l'article, la codification et l'emplacement : le reste est ignoré
       if (marquerAuto("#ct-article", r.article)) { majArticleConstat(); trouves.push("infraction" + (r.articleIncertain ? " (à confirmer)" : "")); }
       if (marquerAuto("#ct-codif", r.codification)) trouves.push("codification");
-      if (marquerAuto("#ct-infraction", r.description)) trouves.push("description de l'infraction");
+      // Le libellé n'est pas lu sur la photo : l'app le trouve elle-même à partir de l'article, à l'enregistrement
       if (marquerAuto("#ct-lieu", r.lieu)) trouves.push("emplacement");
       etatP.textContent = trouves.length ? `Lu sur l'appareil : ${trouves.join(", ")}. Vérifiez chaque champ surligné avant d'enregistrer. La photo n'a pas été conservée.` : "Aucune information reconnue. Reprenez la photo bien à plat, avec un bon éclairage, ou remplissez les champs à la main.";
     } catch (err) {
@@ -9318,6 +9318,22 @@ Format :
       $("#ct-articles").innerHTML = d.map((a) => `<option value="${esc(a.numero)}"></option>`).join("");
     } catch { articlesCsr = new Map(); }
   }
+  // Libellé de l'infraction trouvé par l'app à partir de l'article : annexe du Règlement sur les points d'inaptitude
+  // si l'article y figure, sinon le début du texte de l'article du CSR
+  async function libelleInfraction(article) {
+    const no = String(article || "").trim().replace(/^art\.?\s*/i, "").replace(/\s.*$/, "");
+    if (!no) return "";
+    try {
+      const pts = await charger("points_inaptitude.json");
+      const e = (pts.entrees || []).find((x) => (x.articles || []).includes(no));
+      if (e) return e.description;
+    } catch { /* facultatif */ }
+    const a = articlesCsr && articlesCsr.get(no);
+    if (!a || !a.texte) return "";
+    const t = a.texte.replace(/\s+/g, " ").trim(), fin = t.search(/[.;:](\s|$)/);
+    const phrase = fin > 20 ? t.slice(0, fin) : t;
+    return phrase.length > 200 ? phrase.slice(0, 197).replace(/\s+\S*$/, "") + "…" : phrase;
+  }
   function majArticleConstat() {
     const no = $("#ct-article").value.trim().replace(/^art\.?\s*/i, "");
     const a = articlesCsr && articlesCsr.get(no);
@@ -9383,7 +9399,12 @@ Format :
     const article = $("#ct-article").value.trim().replace(/^art\.?\s*/i, "");
     if (!numero || !article) return toast("Inscrivez le numéro du constat et l'article.");
     if (ct.liste.some((x) => x.id !== ct.edition && norm(x.numero) === norm(numero))) return toast("Ce numéro de constat est déjà dans l'historique.");
-    const fiche = { numero, type: ct.type, date: $("#ct-date").value, article, codification: $("#ct-codif").value.trim(), infraction: $("#ct-infraction").value.trim(), lieu: $("#ct-lieu").value.trim(), lat: ct.lat, lon: ct.lon, narration: $("#ct-narration").value.trim(), titre: $("#ct-nom").value.trim().slice(0, 60), modifie: new Date().toISOString() };
+    const ancien = ct.edition && ct.liste.find((x) => x.id === ct.edition);
+    let libAuto = !!(ancien && ancien.libelleAuto && ancien.infraction === $("#ct-infraction").value.trim());
+    if (!$("#ct-infraction").value.trim() || (libAuto && ancien.article !== article)) {
+      await remplirArticlesCsr().catch(() => {}); $("#ct-infraction").value = await libelleInfraction(article); libAuto = true;
+    }
+    const fiche = { numero, type: ct.type, date: $("#ct-date").value, article, codification: $("#ct-codif").value.trim(), infraction: $("#ct-infraction").value.trim(), libelleAuto: libAuto, lieu: $("#ct-lieu").value.trim(), lat: ct.lat, lon: ct.lon, narration: $("#ct-narration").value.trim(), titre: $("#ct-nom").value.trim().slice(0, 60), modifie: new Date().toISOString() };
     const avant = ct.liste.slice();
     if (ct.edition) ct.liste = ct.liste.map((x) => (x.id === ct.edition ? { ...x, ...fiche } : x));
     else ct.liste.push({ id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())), cree: fiche.modifie, ...fiche });
