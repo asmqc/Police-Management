@@ -8751,6 +8751,37 @@ Format :
     if (entre(402, 444) || entre(493, 519)) return "circulation";
     return "autres";
   }
+  // Carte propre à l'historique : un repère par constat qui a une position (l'emplacement ne quitte pas l'appareil,
+  // seules les tuiles de la carte sont téléchargées, comme pour l'onglet Carte)
+  const ctCarte = { carte: null, couche: null };
+  async function majCarteConstats() {
+    const info = $("#ct-carte-info");
+    try { await chargerLeaflet(); } catch { info.textContent = "Carte indisponible pour le moment."; return; }
+    if (!ctCarte.carte) {
+      ctCarte.carte = L.map($("#ct-carte"), { zoomControl: true, attributionControl: true });
+      if (!L.apple) L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap", className: "tuiles-plan" }).addTo(ctCarte.carte);
+      ctCarte.carte.setView([46.0, -73.2], 7);
+    }
+    if (ctCarte.couche) ctCarte.carte.removeLayer(ctCarte.couche);
+    const avecPos = (ct.visibles || []).filter((c) => c.lat != null && c.lon != null);
+    ctCarte.couche = L.layerGroup(avecPos.map((c) => {
+      const d = c.date ? new Date(c.date).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" }) : "";
+      return L.marker([c.lat, c.lon], { icon: L.divIcon({ className: "ct-repere", html: `<span>${esc(String(c.article || "•"))}</span>`, iconSize: [34, 34], iconAnchor: [17, 34] }) })
+        .bindPopup(`<b>${esc(c.titre || "Constat")}</b><br>N° ${esc(c.numero)}<br>Art. ${esc(c.article || "")}${c.codification ? ` · codif. ${esc(c.codification)}` : ""}${d ? `<br>${d}` : ""}${c.lieu ? `<br>${esc(c.lieu)}` : ""}`);
+    })).addTo(ctCarte.carte);
+    const sans = (ct.visibles || []).length - avecPos.length;
+    info.textContent = avecPos.length ? `${avecPos.length} constat${avecPos.length > 1 ? "s" : ""} sur la carte${sans ? ` · ${sans} sans position (« Ajouter ma position GPS » dans le constat)` : ""}.` : "Aucun constat avec une position. Dans un constat, touchez « Ajouter ma position GPS » pour le placer sur la carte.";
+    setTimeout(() => {
+      ctCarte.carte.invalidateSize && ctCarte.carte.invalidateSize();
+      if (avecPos.length === 1) ctCarte.carte.setView([avecPos[0].lat, avecPos[0].lon], 14);
+      else if (avecPos.length > 1) ctCarte.carte.fitBounds(avecPos.map((c) => [c.lat, c.lon]), { padding: [30, 30], maxZoom: 15 });
+    }, 80);
+  }
+  $("#ct-btn-carte").addEventListener("click", (e) => {
+    const z = $("#ct-carte-zone"), ouvrir = z.hidden;
+    z.hidden = !ouvrir; e.currentTarget.setAttribute("aria-pressed", String(ouvrir));
+    if (ouvrir) majCarteConstats();
+  });
   function rendreConstats() {
     if (!articlesCsr) remplirArticlesCsr().then(rendreConstats); // texte complet des articles (une seule fois)
     const q = norm($("#ct-q").value.trim());
@@ -8760,6 +8791,7 @@ Format :
     const parType = tries.filter((c) => !ct.filtre || ct.filtre === "tous" || (c.type || "100400") === ct.filtre);
     const liste = q ? parType.filter((c) => norm([c.numero, c.titre, c.article, "art " + c.article, c.codification, "codif " + c.codification, c.infraction, c.lieu, c.narration, c.type, nomCat[categorieConstat(c.article)]].join(" ")).includes(q)) : parType;
     const texteArt = (no) => { const a = articlesCsr && articlesCsr.get(String(no)); return a ? (a.texte || "").trim() : ""; };
+    ct.visibles = liste; if (!$("#ct-carte-zone").hidden) majCarteConstats();
     $("#ct-compte").textContent = ct.liste.length ? (q || liste.length !== ct.liste.length ? `${liste.length} constat${liste.length > 1 ? "s" : ""} sur ${ct.liste.length}` : `${ct.liste.length} constat${ct.liste.length > 1 ? "s" : ""} sur cet appareil`) : "";
     // Regroupés par catégorie d'infraction (la plus fréquente en premier), du plus récent au plus ancien dans chacune
     const groupes = new Map();

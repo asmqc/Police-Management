@@ -4003,3 +4003,13 @@ html[data-style="nuit"] .fs-gps-champ { background: #10261A; color: #D9F2DC; bor
 .sc-act-lien { display: none; margin: -4px 0 12px; font-weight: 700; }
 body.est-admin .sc-act-lien { display: inline-block; }
 #vue-statscsr.ios-seul .sc-act-lien { display: none !important; }
+/* Historique des constats : carte */
+.ct-btn-carte { flex: none; width: 46px; height: 46px; border-radius: 14px; border: 1px solid var(--ligne); background: var(--surface); color: var(--marque); display: grid; place-items: center; }
+.ct-btn-carte svg { width: 22px; height: 22px; }
+.ct-btn-carte[aria-pressed="true"] { background: var(--marque); color: #fff; border-color: var(--marque); }
+.ct-carte-zone { margin: 10px 0 12px; }
+.ct-carte-zone[hidden] { display: none; }
+.ct-carte { height: 340px; border-radius: 18px; overflow: hidden; border: 1px solid var(--ligne); background: #dfe7ea; }
+.ct-repere { display: grid; place-items: center; }
+.ct-repere span { display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 17px 17px 17px 4px; transform: rotate(-45deg); background: #C62828; color: #fff; font-weight: 800; font-size: 11px; box-shadow: 0 2px 6px rgba(0,0,0,.35); border: 2px solid #fff; }
+.ct-repere span { transform: none; border-radius: 17px; }
