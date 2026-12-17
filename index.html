@@ -35,7 +35,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://skafnhlxlptmykboqzfq.supabase.co" crossorigin>
   <link rel="stylesheet" href="assets/polices/polices.css">
-  <link rel="stylesheet" href="styles.css?v=202612171025">
+  <link rel="stylesheet" href="styles.css?v=202612171343">
 </head>
 <body>
   <!-- Chargement -->
@@ -557,6 +557,7 @@
     <!-- Vue Accueil -->
     <section id="vue-accueil" class="vue">
       <button type="button" class="sec-bandeau" id="ac-securite" hidden></button>
+      <button type="button" class="rc-carte" id="ac-recap" hidden><small>RÉCAP DU MOIS · BÊTA</small><b id="ac-recap-titre">Votre mois</b><span>Paie, TS et constats du mois dernier, en un coup d'œil.</span><em>Voir mon récap</em></button>
 
       <div id="ac-p-infos">
       <!-- Fiche de service : identité, date, statut du jour -->
@@ -2576,6 +2577,11 @@
       </form>
     </section>
   </div>
+  <div id="recap" class="recap" hidden role="dialog" aria-modal="true" aria-labelledby="recap-mois">
+    <button type="button" class="recap-x" id="recap-fermer" aria-label="Fermer">✕</button>
+    <small class="recap-sur">VOTRE MOIS DE</small><h2 id="recap-mois">Mois</h2>
+    <div id="recap-corps"></div>
+  </div>
   <div id="ct-cam" class="ct-cam" hidden>
     <video id="ct-cam-video" autoplay playsinline muted></video>
     <svg id="ct-cam-masque" class="ct-cam-masque" aria-hidden="true"></svg>
@@ -2839,10 +2845,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=202612171025"></script>
+  <script src="config.js?v=202612171343"></script>
   <script src="assets/lib/supabase-2.45.4.js"></script>
-  <script src="i18n.js?v=202612171025"></script>
-  <script src="saison.js?v=202612171025"></script>
-  <script src="app.js?v=202612171025"></script>
+  <script src="i18n.js?v=202612171343"></script>
+  <script src="saison.js?v=202612171343"></script>
+  <script src="app.js?v=202612171343"></script>
 </body>
 </html>

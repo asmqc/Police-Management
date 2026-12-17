@@ -1707,7 +1707,7 @@ Question : ${question}
   if (pontNatif) {
     new MutationObserver(informerNatif).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "class"] });
     window.pmNatif = {
-      aller: (v) => { if ($("#ecran-app").hidden) return; fermerMenu(); const b = $(`.nav [data-vue='${v}']`); if (b) b.click(); else afficherVue(v); },
+      aller: (v) => { if ($("#ecran-app").hidden) return; fermerMenu(); if (v === "recap") { afficherVue("accueil"); ouvrirRecap(); return; } const b = $(`.nav [data-vue='${v}']`); if (b) b.click(); else afficherVue(v); },
       menu: () => { if (!$("#ecran-app").hidden) ouvrirMenu(); },
       actualiser: () => location.reload(),
     };
@@ -2815,6 +2815,7 @@ Question : ${question}
   }
   /* Accueil : 4 raccourcis choisis par chaque membre (gardés sur l'appareil) */
   const RACC_ACCUEIL = {
+    recap: { admin: true, t: "Récap du mois (bêta)", s: "Paie, TS et constats du mois dernier", i: '<path d="M4 20V9M9 20V4M14 20v-8M19 20v-5"/><circle cx="19" cy="6" r="2.5"/>' },
     csr: { t: "Chercher un article", s: "Lois et règlements", i: '<path d="M5 4h10l4 4v12H5zM15 4v4h4M8 12h8M8 16h6"/>' },
     activite: { admin: true, t: "Rapport d'activité (bêta)", s: "Cartes d'appel et heures de la journée", i: '<path d="M8 3h8v3H8zM6 5H5v16h14V5h-1M9 11h6M9 15h4"/>' },
     calepin: { t: "Calepin", s: "Vos notes, sur cet appareil seulement", i: '<path d="M6 3h11a1 1 0 011 1v16a1 1 0 01-1 1H6zM9 3v18M12 8h3M12 12h3"/>' },
@@ -2863,7 +2864,7 @@ Question : ${question}
   // Nouvelle barre (administrateur) : ce qui n'est plus dans la barre du bas est ici
   const GROUPES_FONCTIONS_NAV2 = [
     ["Horaire", ["groupes", "commun", "heures", "posteh", "tsposte", "betaposte"]],
-    ["Paie", ["paie", "banques", "ts", "depenses", "retraite", "convention", "comparatif"]],
+    ["Paie", ["recap", "paie", "banques", "ts", "depenses", "retraite", "convention", "comparatif"]],
     ["Terrain", ["calepin", "vitesse", "meteo", "corps", "position", "constats", "statscsr", "activite"]],
     ["Mon poste", ["feuille", "forum", "idees"]],
     ["Pour moi", ["entreprises", "soutien"]],
@@ -3002,6 +3003,7 @@ Question : ${question}
   $("#pop-rabais").addEventListener("click", (e) => { if (e.target.id === "pop-rabais") fermerPopRabais(); });
   async function initAccueil() {
     majBandeauSecurite();
+    majCarteRecap();
     planifierNotifsLocales();
     majParrainage();
     if (!planifierPopInstaller()) planifierPopRabais(); // une seule fenêtre à la fois
@@ -3187,6 +3189,7 @@ Question : ${question}
     if (cible === "commun") { stats.contexte = "horaire"; $("#vue-horaire").classList.remove("ctx-paie"); hr.vue = null; hr.onglet = "commun"; afficherVue("horaire"); rendreHoraire(); majOngletCourant(); return; }
     if (cible === "partage") { stats.contexte = "horaire"; $("#vue-horaire").classList.remove("ctx-paie"); hr.onglet = "partage"; afficherVue("horaire"); rendreHoraire(); majOngletCourant(); return; }
     if (cible === "vitesse") { afficherVue("csr"); ongletLois("vitesse"); majOngletCourant(); return; }
+    if (cible === "recap") { ouvrirRecap(); return; }
     if (cible === "constats") { afficherVue("constats"); return; }
     if (cible === "statscsr") { afficherVue("statscsr"); return; }
     if (cible === "calepin") { afficherVue("calepin"); return; }
@@ -3658,6 +3661,7 @@ Question : ${question}
             const t = ts(iso, x.fin, x.fin <= x.debut ? 1 : 0) + 10 * 60000;
             if (t > maintenant) liste.push({ id: `ts-${iso}-${k}`, quand: t / 1000, titre: "TS terminé", corps: "Est-ce que le temps supplémentaire a été alimenté dans le système policier ?", lien: "horaire" });
           }
+          if (recapOffert() && iso.slice(8) === "01") { const t = ts(iso, "09:00"), mp = moisPrecedent(iso); if (t > maintenant) liste.push({ id: `recap-${mp}`, quand: t / 1000, titre: `Votre récap de ${nomMois(mp)} est prêt 🎉`, corps: "Paie, temps supplémentaire, quarts et constats du mois dernier. Touchez pour voir.", lien: "recap" }); }
           if (estSQ() && estJourPaie(iso)) { const t = ts(iso, "08:00"); if (t > maintenant) liste.push({ id: `paie-${iso}`, quand: t / 1000, titre: "Jour de paie 💵", corps: "C'est jour de paie aujourd'hui.", lien: "horaire" }); }
         }
         pontNotifs.postMessage({ action: "planifier", liste: liste.sort((a, b) => a.quand - b.quand) }).catch(() => {});
@@ -13060,6 +13064,95 @@ Format :
     if (l.length) b.innerHTML = `<span class="sec-ico" aria-hidden="true">🚨</span><span><b>${l.length} alerte${l.length > 1 ? "s" : ""} de sécurité à vérifier</b><small>${esc(SEC_TYPES[l[0].type]?.t || "")} · ${esc([l[0].grade, l[0].nom].filter(Boolean).join(" "))}</small></span><i>›</i>`;
   }
   $("#ac-securite").addEventListener("click", () => { afficherVue("admin"); const t = $("[data-adm-onglet='notifications']"); if (t) t.click(); });
+  /* ---------------- Récap du mois (bêta, administrateur) ----------------
+     Le 1er du mois, un résumé du mois précédent : paie versée (estimée), temps supplémentaire, quarts et constats.
+     Tout est calculé sur l'appareil à partir de l'horaire, des réglages de paie et des statistiques CSR (iPhone). Rien n'est envoyé. */
+  const RECAP_JOURS = 10; // la carte de l'Accueil reste offerte les 10 premiers jours du mois
+  const recapOffert = () => estAdmin();
+  const cleRecapVu = () => "pm-recap-vu-" + ((etat.profil && etat.profil.id) || "");
+  const moisPrecedent = (ref = aujourdhuiISO()) => { const [a, m] = ref.split("-").map(Number), d = new Date(a, m - 2, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+  const nomMois = (mois, avecAn) => { const [a, m] = mois.split("-").map(Number); return new Date(a, m - 1, 1).toLocaleDateString("fr-CA", avecAn ? { month: "long", year: "numeric" } : { month: "long" }); };
+  const argent = (v) => Math.round(v).toLocaleString("fr-CA") + " $";
+  function joursDuMois(mois) { const [a, m] = mois.split("-").map(Number), n = new Date(a, m, 0).getDate(); return Array.from({ length: n }, (_, i) => `${mois}-${String(i + 1).padStart(2, "0")}`); }
+  function calculerRecap(mois) {
+    const r = { mois, paies: [], brut: 0, net: 0, tsH: 0, tsBanqueH: 0, tsVal: null, quarts: { J: 0, S: 0, N: 0 }, constats: null };
+    // Quarts et heures de TS : à partir de l'horaire (tous les corps de police)
+    if (hr && hr.config) for (const iso of joursDuMois(mois)) {
+      const q = quartDu(iso, hr);
+      if (["J", "S", "N"].includes(q.code)) r.quarts[q.code]++;
+      if (q.code === "X") { const ex = (hr.exceptions || {})[iso] || {}, h = heuresJour("X", iso, hr) || (ex.debut ? [ex.debut, ex.fin] : null), d = h ? dureeH(h) : 0; if (ex.pris === "banque") r.tsBanqueH += d; else r.tsH += d; }
+      else for (const p of q.tsps || []) { const d = p.debut && p.fin ? dureeH([p.debut, p.fin]) : 0; if (p.pris === "banque") r.tsBanqueH += d; else r.tsH += d; }
+    }
+    // Paie (SQ) : paies versées dans le mois, et valeur du TS fait dans le mois
+    if (paieActive()) {
+      try {
+        const vus = new Set(); let tsVal = 0;
+        for (let k = 2; k > -10; k--) {
+          const p = calculPaie(k, false);
+          if (p.verse.slice(0, 7) === mois) { const net = retenuesPaie(p).net; r.paies.push({ verse: p.verse, brut: p.brut, net }); r.brut += p.brut; r.net += net; }
+          for (const l of p.jours) if (l.iso.slice(0, 7) === mois && !vus.has(l.iso)) { vus.add(l.iso); tsVal += (l.ts || 0) + (l.tsp || 0) + (l.repasNP || 0); }
+          if (p.fin < mois + "-01" && p.verse < mois + "-01") break;
+        }
+        r.paies.sort((a, b) => a.verse.localeCompare(b.verse));
+        r.tsVal = tsVal;
+      } catch (e) { console.warn("récap paie", e); r.paies = []; r.brut = r.net = 0; r.tsVal = null; }
+    }
+    // Constats : statistiques CSR gardées sur l'appareil (si elles sont lisibles)
+    if (surAppIOS() && !(scNatifDispo && scNatif === null)) {
+      const j = statsParJour(lireStats()), compte = (m) => { let e = 0, a = 0; const arts = {}, sem = [0, 0, 0, 0, 0];
+        for (const iso of joursDuMois(m)) { const x = j[iso]; if (!x) continue; e += x.e; a += x.a; sem[Math.min(4, Math.floor((+iso.slice(8) - 1) / 7))] += x.e; for (const [k, n] of Object.entries(x.arts)) arts[k] = (arts[k] || 0) + n; }
+        return { e, a, arts, sem }; };
+      const c = compte(mois), av = compte(moisPrecedent(mois + "-15"));
+      const top = Object.entries(c.arts).sort((a, b) => b[1] - a[1])[0];
+      r.constats = { e: c.e, a: c.a, avant: av.e, sem: c.sem, top: top ? { art: top[0], n: top[1] } : null };
+    } else if (surAppIOS()) r.constats = "verrou";
+    return r;
+  }
+  function majCarteRecap() {
+    const b = $("#ac-recap"); if (!b) return;
+    const mois = moisPrecedent(), jour = +aujourdhuiISO().slice(8);
+    let vu = ""; try { vu = localStorage.getItem(cleRecapVu()) || ""; } catch { /* aucun */ }
+    b.hidden = !recapOffert() || jour > RECAP_JOURS || vu === mois;
+    if (!b.hidden) $("#ac-recap-titre").textContent = `Votre mois de ${nomMois(mois)}`;
+  }
+  async function ouvrirRecap(mois = moisPrecedent()) {
+    if (!recapOffert()) return;
+    if (surAppIOS() && scNatifDispo === null) { try { const e = await appelRegistre("etat"); scNatifDispo = !!(e && Array.isArray(e.fichiers) && e.fichiers.includes("stats")); } catch { scNatifDispo = false; } }
+    if (surAppIOS() && scNatifDispo && scNatif === null) { try { await ouvrirStatsNatif(); } catch { /* Face ID refusé : case verrouillée */ } }
+    if (etat.paie === undefined) { try { await chargerPaie(); } catch { /* facultatif */ } }
+    const r = calculerRecap(mois), o = $("#recap"); o.dataset.mois = mois;
+    try { localStorage.setItem(cleRecapVu(), mois); } catch { /* facultatif */ }
+    majCarteRecap();
+    $("#recap-mois").textContent = nomMois(mois, true).replace(/^./, (c) => c.toUpperCase());
+    const nbQ = r.quarts.J + r.quarts.S + r.quarts.N, h1 = (h) => (Math.round(h * 10) / 10).toLocaleString("fr-CA") + " h";
+    let html = "";
+    if (r.paies.length) html += `<div class="rc-cash"><span>Paie reçue en ${esc(nomMois(mois))} (${r.paies.length} paie${r.paies.length > 1 ? "s" : ""})</span><b>${argent(r.net)}</b><em>Net estimé · brut ${argent(r.brut)}</em></div>`;
+    else if (paieActive()) html += `<div class="rc-cash"><span>Paie reçue en ${esc(nomMois(mois))}</span><b>0 $</b><em>Aucune paie versée ce mois-là</em></div>`;
+    else if (estSQ()) html += `<button type="button" class="rc-cash rc-vide" data-rc="paie"><span>Paie du mois</span><b>—</b><em>Remplissez vos réglages de paie pour voir le montant reçu</em></button>`;
+    html += `<div class="rc-g">`;
+    html += `<div class="rc-k rc-ts"><span>Temps supplémentaire</span><b>${h1(r.tsH)}</b><i>${r.tsVal != null && r.tsH ? "+ " + argent(r.tsVal) + " brut" : r.tsBanqueH ? "" : "Aucun TS payé"}${r.tsBanqueH ? `${r.tsVal != null && r.tsH ? "<br>" : ""}${h1(r.tsBanqueH)} en banque` : ""}</i></div>`;
+    const c = r.constats;
+    if (c === "verrou") html += `<button type="button" class="rc-k rc-verrou" data-rc="deverrouiller"><span>Constats émis</span><b>🔒</b><i>Touchez pour déverrouiller</i></button>`;
+    else if (c) { const dif = c.e - c.avant; html += `<div class="rc-k"><span>Constats émis</span><b>${c.e}</b><i>${dif ? `${dif > 0 ? "+" : "−"}${Math.abs(dif)} vs ${esc(nomMois(moisPrecedent(mois + "-15")))}` : c.e ? `Pareil qu'en ${esc(nomMois(moisPrecedent(mois + "-15")))}` : "Aucun constat"}</i></div>`; }
+    html += `<div class="rc-k"><span>Quarts travaillés</span><b>${nbQ}</b><i>J ${r.quarts.J} · S ${r.quarts.S} · N ${r.quarts.N}</i></div>`;
+    if (c && c !== "verrou") html += `<div class="rc-k"><span>Infraction n° 1</span><b>${c.top ? esc(c.top.art) : "—"}</b><i>${c.top ? `${esc((Object.fromEntries(CATS_CONSTAT))[categorieConstat(c.top.art)] || "CSR")} · ${c.top.n} fois` : "Aucune"}</i></div>`;
+    html += `</div>`;
+    if (c && c !== "verrou" && c.e) {
+      const sem = c.sem[4] ? c.sem : c.sem.slice(0, 4), max = Math.max(1, ...sem), iMax = sem.indexOf(Math.max(...sem));
+      html += `<div class="rc-barres"><span>Constats par semaine</span><div class="rc-br">${sem.map((n, i) => `<div class="${i === iMax ? "top" : ""}" style="height:${Math.max(4, (n / max) * 100)}%"><small>${n}</small></div>`).join("")}</div></div>`;
+    }
+    html += `<p class="rc-pied">Calculé sur votre appareil à partir de votre horaire${paieActive() ? ", de vos réglages de paie" : ""}${c ? " et de vos statistiques CSR" : ""}. ${r.paies.length ? "Montants estimés : votre talon de paie fait foi." : ""}</p>`;
+    $("#recap-corps").innerHTML = html;
+    o.hidden = false; document.body.classList.add("recap-ouvert");
+  }
+  function fermerRecap() { $("#recap").hidden = true; document.body.classList.remove("recap-ouvert"); }
+  $("#ac-recap").addEventListener("click", () => ouvrirRecap());
+  $("#recap-fermer").addEventListener("click", fermerRecap);
+  $("#recap-corps").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-rc]"); if (!b) return;
+    if (b.dataset.rc === "deverrouiller") { try { await ouvrirStatsNatif(); } catch { return; } ouvrirRecap($("#recap").dataset.mois || moisPrecedent()); }
+    if (b.dataset.rc === "paie") { fermerRecap(); allerA("paie"); }
+  });
   async function rendreAlertesSecurite() {
     const z = $("#adm-alertes"); if (!z) return;
     const l = await chargerAlertesSecurite();
