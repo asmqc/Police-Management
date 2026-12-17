@@ -9048,7 +9048,98 @@ Format :
     el.addEventListener("input", () => el.classList.remove("ct-auto"), { once: true });
     return true;
   }
-  $("#ct-photo").addEventListener("click", () => $("#ct-photo-fichier").click());
+  // Administrateur (essai) : caméra avec cadres. Seul le texte dans les cadres (numéro, infraction, lieu) est lu;
+  // le reste du constat (défendeur, adresse, permis, plaque) n'est jamais lu. L'image est oubliée aussitôt.
+  const CT_ZONES_DEF = { num: { x: .50, y: .20, w: .39, h: .06, t: "N° du constat" }, inf: { x: .10, y: .39, w: .80, h: .11, t: "Infraction · ART · COD" }, lieu: { x: .10, y: .60, w: .80, h: .09, t: "Lieu" } };
+  const ctCam = { flux: null, zones: null, ajuste: false };
+  function zonesCam() {
+    if (!ctCam.zones) { try { ctCam.zones = JSON.parse(localStorage.getItem("pm-ct-zones") || "null"); } catch { /* défaut */ } }
+    if (!ctCam.zones || !ctCam.zones.num) ctCam.zones = JSON.parse(JSON.stringify(CT_ZONES_DEF));
+    return ctCam.zones;
+  }
+  function dessinerZonesCam() {
+    const z = zonesCam(), W = innerWidth, H = innerHeight;
+    $("#ct-cam-masque").setAttribute("viewBox", `0 0 ${W} ${H}`);
+    $("#ct-cam-masque").innerHTML = `<defs><mask id="ct-cam-m"><rect width="${W}" height="${H}" fill="#fff"/>${Object.values(z).map((r) => `<rect x="${r.x * W}" y="${r.y * H}" width="${r.w * W}" height="${r.h * H}" rx="10" fill="#000"/>`).join("")}</mask></defs><rect width="${W}" height="${H}" fill="rgba(0,0,0,.6)" mask="url(#ct-cam-m)"/>`;
+    $("#ct-cam-zones").innerHTML = Object.entries(z).map(([k, r]) => `<div class="ct-cam-zone${ctCam.ajuste ? " ajuste" : ""}" data-zone="${k}" style="left:${r.x * W}px;top:${r.y * H}px;width:${r.w * W}px;height:${r.h * H}px"><b>${r.t}</b>${ctCam.ajuste ? '<i class="ct-cam-coin" data-coin></i>' : ""}</div>`).join("");
+    if (ctCam.ajuste) $$("[data-zone]", $("#ct-cam-zones")).forEach((el) => {
+      el.addEventListener("pointerdown", (e) => {
+        e.preventDefault(); el.setPointerCapture(e.pointerId);
+        const r = z[el.dataset.zone], coin = !!e.target.closest("[data-coin]"), x0 = e.clientX, y0 = e.clientY, a = { ...r };
+        const bouger = (ev) => {
+          const dx = (ev.clientX - x0) / W, dy = (ev.clientY - y0) / H;
+          if (coin) { r.w = Math.min(1 - a.x, Math.max(.12, a.w + dx)); r.h = Math.min(1 - a.y, Math.max(.04, a.h + dy)); }
+          else { r.x = Math.min(1 - a.w, Math.max(0, a.x + dx)); r.y = Math.min(1 - a.h, Math.max(0, a.y + dy)); }
+          dessinerZonesCam();
+        };
+        const fin = () => { document.removeEventListener("pointermove", bouger); document.removeEventListener("pointerup", fin); };
+        document.addEventListener("pointermove", bouger); document.addEventListener("pointerup", fin);
+      });
+    });
+  }
+  function fermerCam() {
+    if (ctCam.flux) { ctCam.flux.getTracks().forEach((t) => t.stop()); ctCam.flux = null; }
+    $("#ct-cam-video").srcObject = null; $("#ct-cam").hidden = true; ctCam.ajuste = false;
+  }
+  async function ouvrirCam() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return $("#ct-photo-fichier").click();
+    try {
+      ctCam.flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+    } catch { toast("Caméra non autorisée : choisissez une photo à la place."); return $("#ct-photo-fichier").click(); }
+    const v = $("#ct-cam-video"); v.srcObject = ctCam.flux; $("#ct-cam").hidden = false;
+    ctCam.ajuste = false; $("#ct-cam-ajuster").textContent = "Ajuster"; $("#ct-cam-titre").textContent = "Alignez le constat dans les cadres"; $("#ct-cam-aide").textContent = "Seul le texte dans les cadres jaunes est lu";
+    dessinerZonesCam();
+    try { await v.play(); } catch { /* lecture automatique */ }
+  }
+  async function declicCam() {
+    const v = $("#ct-cam-video"), vw = v.videoWidth, vh = v.videoHeight;
+    if (!vw) return;
+    const W = innerWidth, H = innerHeight, k = Math.max(W / vw, H / vh), ox = (vw * k - W) / 2, oy = (vh * k - H) / 2;
+    const z = zonesCam(), lus = {};
+    const etatP = $("#ct-photo-etat");
+    // Découpe de chaque cadre seulement (le reste de l'image n'est jamais lu), puis arrêt de la caméra
+    const cadres = Object.entries(z).map(([cle, r]) => {
+      const sx = (r.x * W + ox) / k, sy = (r.y * H + oy) / k, sw = (r.w * W) / k, sh = (r.h * H) / k, f = Math.max(1, 900 / sw);
+      const c = document.createElement("canvas"); c.width = Math.round(sw * f); c.height = Math.round(sh * f);
+      c.getContext("2d").drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      return [cle, c];
+    });
+    fermerCam();
+    etatP.textContent = "Lecture des cadres…";
+    try {
+      await remplirArticlesCsr();
+      let codesMuni = null;
+      try { const idx = await charger("municipalites.json"); codesMuni = new Map(idx.municipalites.map((m) => [m[1], m[0]])); } catch { /* facultatif */ }
+      for (const [cle, c] of cadres) { lus[cle] = (await lireTextePhoto(c)) || []; c.width = 0; c.height = 0; }
+      const rn = analyserConstat(lus.num, articlesCsr, codesMuni), ri = analyserConstat(lus.inf, articlesCsr, codesMuni), rl = analyserConstat(lus.lieu, articlesCsr, codesMuni);
+      const lieu = rl.lieu || lus.lieu.map((l) => l.t).join(" ").replace(/\s+/g, " ").trim();
+      // Format « ART: 328  COD: 3 » du constat, si l'analyse générale ne l'a pas trouvé
+      const txtInf = lus.inf.map((l) => l.t).join(" ");
+      if (!ri.article) { const m = /ART\.?\s*:?\s*(\d+(?:\.\d+)?)/i.exec(txtInf); if (m) ri.article = m[1]; }
+      if (!ri.codification) { const m = /COD(?:IF(?:ICATION)?)?\.?\s*:?\s*(\d{1,5})/i.exec(txtInf); if (m) ri.codification = m[1]; }
+      const trouves = [];
+      if (marquerAuto("#ct-numero", rn.numero || ri.numero)) trouves.push("numéro");
+      if (marquerAuto("#ct-article", ri.article)) { majArticleConstat(); trouves.push("article"); }
+      if (marquerAuto("#ct-codif", ri.codification)) trouves.push("codification");
+      if (marquerAuto("#ct-lieu", lieu)) trouves.push("lieu");
+      etatP.textContent = trouves.length ? `Lu dans les cadres : ${trouves.join(", ")}. Vérifiez chaque champ surligné. Rien d'autre n'a été lu et la photo n'a pas été conservée.` : "Rien de lisible dans les cadres. Réessayez en alignant mieux le constat, ou remplissez à la main.";
+    } catch (err) {
+      etatP.textContent = "Lecture impossible : " + String((err && err.message) || err) + ". Remplissez les champs à la main.";
+    } finally { for (const k in lus) lus[k] = null; }
+  }
+  $("#ct-cam-declic").addEventListener("click", () => { if (ctCam.ajuste) return; declicCam(); });
+  $("#ct-cam-annuler").addEventListener("click", fermerCam);
+  $("#ct-cam-ajuster").addEventListener("click", () => {
+    ctCam.ajuste = !ctCam.ajuste;
+    if (!ctCam.ajuste) { try { localStorage.setItem("pm-ct-zones", JSON.stringify(ctCam.zones)); } catch { /* facultatif */ } toast("Cadres enregistrés sur cet appareil"); }
+    $("#ct-cam-ajuster").textContent = ctCam.ajuste ? "Terminé" : "Ajuster";
+    $("#ct-cam-titre").textContent = ctCam.ajuste ? "Déplacez et agrandissez les cadres" : "Alignez le constat dans les cadres";
+    $("#ct-cam-aide").textContent = ctCam.ajuste ? "Glissez un cadre pour le déplacer, le coin pour l'agrandir" : "Seul le texte dans les cadres jaunes est lu";
+    $("#ct-cam").classList.toggle("ajuste", ctCam.ajuste);
+    dessinerZonesCam();
+  });
+  addEventListener("resize", () => { if (!$("#ct-cam").hidden) dessinerZonesCam(); });
+  $("#ct-photo").addEventListener("click", () => { if (estAdmin()) ouvrirCam(); else $("#ct-photo-fichier").click(); });
   // Choisir une photo déjà prise (photothèque ou fichiers) : même lecture que la caméra
   $("#ct-photo-galerie-btn").addEventListener("click", () => $("#ct-photo-galerie").click());
   $("#ct-photo-galerie").addEventListener("change", (e) => {
