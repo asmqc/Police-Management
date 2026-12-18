@@ -4229,3 +4229,5 @@ html.web-limite .ac-iphone.web-limite-seul { display: flex !important; }
 .iphone-seul li::before { content: "✓ "; color: #18a058; }
 .iphone-seul .btn-principal, .iphone-seul .btn-secondaire { display: block; width: 100%; text-align: center; text-decoration: none; margin-top: 10px; }
 .iphone-bientot { display: block; margin-top: 6px; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--ambre-vif) 18%, transparent); font-weight: 800; line-height: 1.35; }
+.ac-iphone-txt small.ac-iphone-android { margin-top: 6px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.14); }
+.ac-iphone-android a { color: #FFC53D; font-weight: 800; }
