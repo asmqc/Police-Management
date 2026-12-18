@@ -3096,7 +3096,7 @@ Question : ${question}
       }
     } catch { carte.innerHTML = `<span class="pastille-q q q-C">–</span><span><small>Mon horaire</small><strong>Ouvrir l'horaire</strong></span>`; }
     compterMessages();
-    afficherAnnonces();
+    afficherAnnonces(); afficherRabaisAccueil().catch((e) => console.warn("rabais accueil", e));
     majBlocPosition().catch((e) => console.warn(e));
     // Demandes en attente (admin)
     const ad = $("#ac-admin");
@@ -6270,6 +6270,47 @@ Format :
     return img
       ? `<button type="button" class="car-diapo" data-annonce="${a.id}" aria-label="${esc(a.titre)} : voir l'annonce" style="--fond:url('${esc(img)}')"><img src="${esc(img)}" alt="" decoding="async">${marque}</button>`
       : `<button type="button" class="car-diapo sans-image an-${type}" data-annonce="${a.id}" aria-label="${esc(a.titre)} : voir l'annonce"><span class="car-titre">${esc(a.titre)}</span>${marque}</button>`;
+  }
+  // Accueil (site et app) : section RABAIS, tous les commerçants avec un rabais police, en ruban qui défile tout seul
+  const rbDefil = { id: 0, pause: false };
+  async function afficherRabaisAccueil() {
+    const z = $("#rb-ruban"); if (!z) return;
+    const { data } = await sb.from("entreprises").select("id, nom, histoire, lien, image_path, rabais_police, geree_par_policier, cree_le, modifie_le").eq("actif", true).not("rabais_police", "is", null).order("cree_le", { ascending: true }).limit(60);
+    const liste = (data || []).filter((e) => (e.rabais_police || "").trim());
+    $("#ac-bloc-rabais").hidden = !liste.length;
+    if (!liste.length) return;
+    $("#ac-rabais-tout").textContent = `Tout voir (${liste.length}) ›`;
+    const urls = await urlsAnnonces(liste.map((e) => e.image_path));
+    const couleurs = ["#111827", "#B42318", "#2E7D5B", "#2467C4", "#7B4FC9", "#C2410C", "#0E7C86", "#9A6B00"];
+    const carte = (e, k) => {
+      const img = e.image_path && urls[e.image_path];
+      const pct = (e.rabais_police.match(/(\d{1,2})\s*%/) || [])[1];
+      const court = e.rabais_police.split(/\n|(?<=\.)\s/)[0].replace(/^\d{1,2}\s*%\s*(de rabais)?\s*/i, "").slice(0, 80).replace(/^./, (c) => c.toUpperCase());
+      const init = e.nom.replace(/[^A-Za-zÀ-ÿ ]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase() || "•";
+      return `<button type="button" class="rb-carte" data-rb="${e.id}">
+        <span class="rb-tete">${img ? `<img class="rb-logo" src="${esc(img)}" alt="" loading="lazy">` : `<i class="rb-logo" style="background:${couleurs[k % couleurs.length]}">${esc(init)}</i>`}<b>${esc(e.nom)}</b></span>
+        <span class="rb-pct">${pct ? `${pct} %` : "Offre police"}</span>
+        <small>${esc(court)}</small></button>`;
+    };
+    // Deux fois la liste pour que le ruban tourne en boucle sans saut
+    z.innerHTML = liste.map(carte).join("") + liste.map(carte).join("").replace(/<button /g, '<button aria-hidden="true" tabindex="-1" ');
+    const parId = Object.fromEntries(liste.map((e) => [e.id, e]));
+    z.onclick = (ev) => { const b = ev.target.closest("[data-rb]"); if (!b) return; const e = parId[b.dataset.rb];
+      ouvrirAnnonce({ id: e.id, entreprise: true, geree_par_policier: e.geree_par_policier, rabais_police: e.rabais_police, titre: e.nom, texte: e.histoire, lien: e.lien, image_path: e.image_path, cree_le: e.cree_le, modifie_le: e.modifie_le }, urls); };
+    cancelAnimationFrame(rbDefil.id);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const arret = () => { rbDefil.pause = true; clearTimeout(rbDefil.t); rbDefil.t = setTimeout(() => { rbDefil.pause = false; }, 3000); };
+    z.onpointerdown = arret; z.onwheel = arret; z.ontouchstart = arret;
+    z.onmouseenter = () => { rbDefil.pause = true; }; z.onmouseleave = () => { rbDefil.pause = false; };
+    let reste = 0;
+    const pas = () => {
+      if (!rbDefil.pause && etat.vue === "accueil" && !document.hidden) {
+        reste += 0.45; const n = Math.floor(reste); reste -= n; z.scrollLeft += n;
+        const moitie = z.scrollWidth / 2; if (z.scrollLeft >= moitie) z.scrollLeft -= moitie;
+      }
+      rbDefil.id = requestAnimationFrame(pas);
+    };
+    rbDefil.id = requestAnimationFrame(pas);
   }
   async function afficherAnnonces() {
     const { data } = await sb.from("annonces").select("*").eq("actif", true).order("cree_le", { ascending: false }).limit(40);
