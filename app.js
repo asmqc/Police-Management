@@ -44,7 +44,7 @@
   /* Site web limité (décembre 2026) : sur le web, seulement l'horaire, la carte (et ce qui s'y rattache), les lois et règlements, les rabais police,
      l'inscription et le compte. Tout le reste, y compris l'administration, se fait dans l'app iPhone (Face ID).
      Mettre WEB_LIMITE_ACTIF à true pour l'activer. « ?web-limite » dans l'adresse permet de le prévisualiser. */
-  const WEB_LIMITE_ACTIF = false;
+  const WEB_LIMITE_ACTIF = true; // activé le 18 décembre 2026
   const VUES_WEB = ["accueil", "horaire", "carte", "csr", "meteo", "corps", "entreprises", "compte", "reglages", "apropos", "aide", "verrou", "iphone", "fonctions"];
   const RACC_WEB = ["csr", "vitesse", "meteo", "horaire", "heures", "commun", "partage", "posteh", "tsposte", "betaposte", "groupes", "position", "carte", "corps", "entreprises", "reglages", "compte", "apropos"];
   const webLimite = () => { try { return !surAppIOS() && (WEB_LIMITE_ACTIF || /[?&]web-limite\b/.test(location.search)); } catch { return false; } };
