@@ -299,7 +299,7 @@
           el.classList.add("carte-apple");
           const position = getComputedStyle(el).position;
           this.map = new mk.Map(el, {
-            showsZoomControl: true, showsCompass: mk.FeatureVisibility ? mk.FeatureVisibility.Adaptive : undefined,
+            showsZoomControl: !matchMedia("(pointer: coarse)").matches, // téléphone : pincer pour zoomer showsCompass: mk.FeatureVisibility ? mk.FeatureVisibility.Adaptive : undefined,
             showsMapTypeControl: false, showsScale: mk.FeatureVisibility ? mk.FeatureVisibility.Adaptive : undefined,
             isRotationEnabled: false, showsPointsOfInterest: true,
           });
@@ -333,11 +333,18 @@
           });
         }
         definirTheme() {
+          // Carte de nuit choisie (ou automatique le soir) : sombre, sinon selon le thème de l'app
           const t = document.documentElement.getAttribute("data-theme");
-          const sombre = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+          const sombre = this._fond === "nuit" || (this._fond !== "plan" && (t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)));
           this.map.colorScheme = sombre ? mk.Map.ColorSchemes.Dark : mk.Map.ColorSchemes.Light;
         }
-        definirFond(f) { this.map.mapType = f === "satellite" ? mk.Map.MapTypes.Hybrid : mk.Map.MapTypes.Standard; }
+        // Sobre : plan atténué (MutedStandard) · Nuit : plan atténué sombre · Satellite : imagerie avec routes
+        definirFond(f) {
+          this._fond = f;
+          const T = mk.Map.MapTypes;
+          this.map.mapType = f === "satellite" ? T.Hybrid : (T.MutedStandard || T.Standard);
+          this.definirTheme();
+        }
         _taille() { return { w: this.el.clientWidth || 360, h: this.el.clientHeight || 480 }; }
         getZoom() {
           const r = this.map.region; const { w } = this._taille();

@@ -1610,6 +1610,7 @@ Question : ${question}
 
   /* ---------------- Navigation ---------------- */
   function afficherVue(nom) {
+    if (nom !== "carte") { try { if (direct.id != null) arreterDirect(); } catch { /* carte pas encore prête */ } }
     if (nom === "messages") nom = FEUILLE_OFFERTE ? "feuille" : "forum"; // messagerie retirée le 13 novembre 2026
     if (nom === "feuille" && !FEUILLE_OFFERTE) nom = "fonctions"; // feuille de poste retirée pour le moment
     if (nom === "paie") { ouvrirPaie(); return; }
@@ -6878,9 +6879,9 @@ Format :
      territoire du policier surligné, choix mémorisés par corps. L'administrateur suit le corps choisi en haut. */
   const COUCHES = ["mien", "sq", "mun", "aut", "km", "sorties", "bur", "limites", "cam", "autres", "reperes"];
   const PROFILS_CARTE = {
-    sq: { utiles: ["mien", "sq", "aut", "km", "bur", "sorties", "mun", "reperes"], defauts: { mien: 1, sq: 1, mun: 1, aut: 1, km: 1, reperes: 1 } },
-    municipal: { utiles: ["mien", "mun", "limites", "km", "cam", "autres", "reperes"], defauts: { mien: 1, mun: 1, limites: 1, km: 1, cam: 1, autres: 1, reperes: 1 } },
-    autochtone: { utiles: ["mien", "mun", "limites", "km", "autres", "reperes"], defauts: { mien: 1, mun: 1, limites: 1, km: 1, autres: 1, reperes: 1 } },
+    sq: { utiles: ["mien", "sq", "aut", "km", "bur", "sorties", "mun", "reperes"], defauts: { mien: 1, km: 1, reperes: 1 } },
+    municipal: { utiles: ["mien", "mun", "limites", "km", "cam", "autres", "reperes"], defauts: { mien: 1, km: 1, reperes: 1 } },
+    autochtone: { utiles: ["mien", "mun", "limites", "km", "autres", "reperes"], defauts: { mien: 1, km: 1, reperes: 1 } },
     autre: { utiles: ["sq", "mun", "aut", "km", "reperes"], defauts: { sq: 1, mun: 1, aut: 1, km: 1, reperes: 1 } },
   };
   function profilCarte() {
@@ -6892,7 +6893,7 @@ Format :
     if (c) return { type: c.type === "autochtone" ? "autochtone" : "municipal", corps: c.nom, unite, c };
     return { type: "autre", corps, unite };
   }
-  const cleCouches = (pr) => `pm-couches:${pr.type}:${pr.corps}`;
+  const cleCouches = (pr) => `pm-couches2:${pr.type}:${pr.corps}`; // v2 : nouvelle carte sobre (défauts allégés)
   function lireCouches(pr) { try { return JSON.parse(localStorage.getItem(cleCouches(pr))); } catch { return null; } }
   function sauverCouches() {
     if (!etat.profilCarte) return;
@@ -6906,6 +6907,7 @@ Format :
       const v = !!valeurs[k];
       if (cb.checked !== v) { cb.checked = v; cb.dispatchEvent(new Event("change")); }
     }
+    try { majPuces(); } catch { /* panneau pas encore prêt */ }
   }
   function ordonnerLegende(pr) {
     const corpsEl = $("#legende-corps");
@@ -6916,12 +6918,7 @@ Format :
       autres.innerHTML = `<summary>Autres couches</summary><div class="legende-autres-corps"></div>`;
       corpsEl.appendChild(autres);
     }
-    const boite = $(".legende-autres-corps", autres);
-    const ligne = (k) => $("#c-" + k) && $("#c-" + k).closest("label");
-    const utiles = PROFILS_CARTE[pr.type].utiles;
-    utiles.forEach((k) => { const l = ligne(k); if (l) corpsEl.insertBefore(l, autres); });
-    COUCHES.filter((k) => !utiles.includes(k)).forEach((k) => { const l = ligne(k); if (l) boite.appendChild(l); });
-    autres.hidden = !boite.children.length;
+    autres.hidden = true; // nouvelle carte : couches regroupées (Territoires, Route, Lieux), plus de section « Autres »
     let reinit = $(".legende-reinit", corpsEl);
     if (!reinit) {
       reinit = document.createElement("button");
@@ -6933,9 +6930,24 @@ Format :
     p.hidden = pr.type === "autre";
     p.textContent = pr.type === "autre" ? "" : `Couches pour : ${pr.corps}${pr.unite ? " · " + pr.unite : ""}`;
   }
+  // Couleurs de la carte sobre : mon territoire en bleu (or la nuit), les autres en gris
+  const carteNuit = () => etat.fondCarte === "nuit" || etat.fondCarte === "satellite";
+  const couleurMien = () => (carteNuit() ? "#FFC53D" : "#2A6CFF");
+  const couleurTerrAutres = () => (carteNuit() ? "#8C97AD" : "#7F8AA0");
+  function restylerTerritoires() {
+    try {
+      // Les couches sont refaites (la carte Apple dessine les tracés une fois pour toutes)
+      for (const k of ["sq", "mun"]) {
+        const c = etat.couches[k], f = etat.fabriques && etat.fabriques[k]; if (!c || !f) continue;
+        const vis = etat.carte.hasLayer(c); if (vis) etat.carte.removeLayer(c);
+        etat.couches[k] = f(); if (vis) { etat.couches[k].addTo(etat.carte); if (k === "sq" && etat.couches.sq.bringToBack) etat.couches.sq.bringToBack(); }
+      }
+      if (etat.profilCarte) dessinerMonTerritoire(etat.profilCarte, false);
+    } catch (e) { console.warn(e); }
+  }
   // Patrouille autoroutière (jaune) : le territoire du policier est déjà tracé en bleu (tracé précis), on ne le redessine pas en jaune
   function construireCoucheAut() {
-    return L.geoJSON(etat.autFc, { renderer: etat.autRendu, interactive: false, filter: (f) => f.properties.NOM_UNIT !== etat.autExclure, style: { color: "#F2B33D", weight: 3, opacity: 0.7 } });
+    return L.geoJSON(etat.autFc, { renderer: etat.autRendu, interactive: false, filter: (f) => f.properties.NOM_UNIT !== etat.autExclure, style: { color: "#E0A100", weight: 2.5, opacity: 0.6 } });
   }
   function exclureDeCoucheAut(unite) {
     if (etat.autExclure === unite) return;
@@ -6965,7 +6977,7 @@ Format :
     const g = etat.couches.mien;
     g.clearLayers();
     let titre = "", bornes = null;
-    const style = { color: getComputedStyle(document.documentElement).getPropertyValue("--marque").trim() || "#6A3FE0", weight: 3, dashArray: "6 5", fillOpacity: 0.06 };
+    const style = { color: couleurMien(), weight: 2.5, fillColor: couleurMien(), fillOpacity: 0.08 };
     try {
       if (pr.type === "sq" && pr.unite) {
         const bureaux = await charger("sq_bureaux.geojson");
@@ -6979,7 +6991,7 @@ Format :
           let terr = fc.features.filter((x) => x.properties.NOM_UNIT === unite);
           // Tracé précis (aligné sur les routes) quand il existe; sinon le tracé simplifié du fichier public
           if (pp.CAT_UNIT === "Poste autoroutier") { const precis = await territoirePrecis(unite); if (precis) { terr = [precis]; exclureDeCoucheAut(unite); } }
-          if (terr.length) { const l = L.geoJSON({ type: "FeatureCollection", features: terr }, { interactive: false, style: pp.CAT_UNIT === "Poste autoroutier" ? { ...style, weight: 5, dashArray: null, opacity: 0.85 } : style }).addTo(g); bornes = l.getBounds(); }
+          if (terr.length) { const l = L.geoJSON({ type: "FeatureCollection", features: terr }, { interactive: false, style: pp.CAT_UNIT === "Poste autoroutier" ? { ...style, weight: 4, opacity: 0.9 } : style }).addTo(g); bornes = l.getBounds(); }
           const [lon, lat] = f.geometry.coordinates;
           L.circleMarker([lat, lon], { radius: 7, color: "#fff", weight: 2.5, fillColor: style.color, fillOpacity: 1 }).bindTooltip(titre).addTo(g);
           bornes = bornes ? bornes.extend([lat, lon]) : L.latLngBounds([[lat, lon]]);
@@ -6994,6 +7006,8 @@ Format :
     } catch { /* données pas encore chargées */ }
     $("#ligne-mien").hidden = !g.getLayers().length;
     $("#txt-mien").textContent = titre ? `Mon territoire · ${titre}` : "Mon territoire";
+    $("#badge-poste-txt").textContent = titre ? titre.replace(/^Poste (autoroutier )?(de la |de l'|du |des |de |d')?/i, "").replace(/^MRC (de la |de l'|du |des |de |d')?/i, "").slice(0, 18) : "Km";
+    try { majPuces(); } catch { /* panneau pas encore prêt */ }
     if ($("#c-mien").checked && g.getLayers().length) g.addTo(carte); else carte.removeLayer(g);
     if (centrer && bornes && bornes.isValid()) carte.fitBounds(bornes.pad(0.2), { maxZoom: 12 });
     // Raccourci en tête du menu des postes
@@ -10243,7 +10257,7 @@ Format :
     if (etat.carte) { setTimeout(() => etat.carte.invalidateSize(), 50); return; }
     const carte = (etat.carte = L.map("carte", { zoomControl: false, preferCanvas: true }).setView([46.9, -71.8], 6));
     $("#carte").classList.toggle("carte-apple", !!L.apple);
-    L.control.zoom({ position: "bottomright" }).addTo(carte);
+    if (!matchMedia("(pointer: coarse)").matches) L.control.zoom({ position: "bottomright" }).addTo(carte); // téléphone : pincer pour zoomer
     // Fonds : plan OpenStreetMap (assombri en thème foncé) ou imagerie satellite Esri avec noms de routes et de lieux
     const fonds = {
       plan: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap", className: "tuiles-plan" }),
@@ -10253,31 +10267,46 @@ Format :
         L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 }),
       ]),
     };
-    let fond = (() => { try { return localStorage.getItem("pm-fond") === "satellite" ? "satellite" : "plan"; } catch { return "plan"; } })();
-    const choisirFond = (f) => {
-      if (carte.definirFond) carte.definirFond(f); // Apple Plans : plan standard ou satellite avec routes
-      else Object.entries(fonds).forEach(([k, c]) => (k === f ? c.addTo(carte) : carte.removeLayer(c)));
-      fond = f;
-      $$("[data-fond]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.fond === f)));
-      $("#carte").classList.toggle("fond-satellite", f === "satellite");
-      try { localStorage.setItem("pm-fond", f); } catch { /* facultatif */ }
+    // Fond : Sobre (plan atténué), Nuit (plan sombre) ou Satellite. La nuit s'active seule le soir, sauf choix récent de l'agent.
+    const lireFond = () => { try { return JSON.parse(localStorage.getItem("pm-fond2") || "null") || { m: localStorage.getItem("pm-fond") === "satellite" ? "satellite" : "plan", t: 0 }; } catch { return { m: "plan", t: 0 }; } };
+    const nuitAuto = () => { try { return localStorage.getItem("pm-nuit-auto") !== "0"; } catch { return true; } };
+    const fondEffectif = () => {
+      const f = lireFond(), h = new Date().getHours();
+      if (Date.now() - (f.t || 0) < 12 * 3600000 || !nuitAuto() || f.m === "satellite") return f.m;
+      return h >= 19 || h < 7 ? "nuit" : "plan";
     };
-    choisirFond(fond);
+    const appliquerFond = (m) => {
+      const tuiles = m === "satellite" ? "satellite" : "plan";
+      if (carte.definirFond) carte.definirFond(m); // Apple Plans : plan atténué, plan sombre ou satellite avec routes
+      else Object.entries(fonds).forEach(([k, c]) => (k === tuiles ? (carte.hasLayer(c) || c.addTo(carte)) : carte.removeLayer(c)));
+      $$("[data-fond]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.fond === m)));
+      $("#carte").classList.toggle("fond-satellite", m === "satellite");
+      $("#carte").classList.toggle("carte-nuit", m === "nuit");
+      $("#vue-carte").classList.toggle("carte-nuit", m === "nuit");
+      $("#btn-nuit").setAttribute("aria-pressed", String(m === "nuit"));
+      if (etat.fondCarte !== m) { const avant = etat.fondCarte; etat.fondCarte = m; if (avant && etat.profilCarte) { restylerTerritoires(); } }
+    };
+    const choisirFond = (m) => { try { localStorage.setItem("pm-fond2", JSON.stringify({ m, t: Date.now() })); } catch { /* facultatif */ } appliquerFond(m); };
+    appliquerFond(fondEffectif());
+    etat.majFondAuto = () => appliquerFond(fondEffectif());
+    setInterval(() => { if (etat.vue === "carte") etat.majFondAuto(); }, 5 * 60000);
     $$("[data-fond]").forEach((b) => b.addEventListener("click", () => choisirFond(b.dataset.fond)));
+    $("#btn-nuit").addEventListener("click", () => choisirFond(etat.fondCarte === "nuit" ? "plan" : "nuit"));
+    $("#c-nuit-auto").checked = nuitAuto();
+    $("#c-nuit-auto").addEventListener("change", (e) => { try { localStorage.setItem("pm-nuit-auto", e.target.checked ? "1" : "0"); localStorage.removeItem("pm-fond2"); } catch { /* facultatif */ } appliquerFond(fondEffectif()); });
     const rendu = L.canvas({ padding: 0.3 });
-    etat.couches = {};
+    etat.couches = {}; etat.fabriques = {};
 
     charger("sq_postes.geojson").then((fc) => {
       const sq = getComputedStyle(document.documentElement).getPropertyValue("--sq").trim();
-      etat.couches.sq = L.geoJSON(fc, {
-        renderer: rendu, interactive: false,
-        style: { color: sq, weight: 1.2, fillColor: sq, fillOpacity: 0.07 },
-      });
+      etat.fabriques.sq = () => L.geoJSON(fc, { renderer: rendu, interactive: false, style: () => ({ color: couleurTerrAutres(), weight: 1, opacity: 0.9, dashArray: "4 3", fill: true, fillOpacity: 0 }) });
+      etat.couches.sq = etat.fabriques.sq();
       if ($("#c-sq").checked) etat.couches.sq.addTo(carte).bringToBack();
     }).catch((e) => toast(e.message));
 
     charger("municipalites_hors_sq.geojson").then((fc) => {
-      etat.couches.mun = L.geoJSON(fc, { renderer: rendu, interactive: false, style: styleMunicipal });
+      etat.fabriques.mun = () => L.geoJSON(fc, { renderer: rendu, interactive: false, style: styleMunicipal });
+      etat.couches.mun = etat.fabriques.mun();
       if ($("#c-mun").checked) etat.couches.mun.addTo(carte);
     }).catch((e) => toast(e.message));
 
@@ -10592,11 +10621,10 @@ Format :
   }
 
   function styleMunicipal(f) {
-    const c = corpsPourMunicipalite(f.properties.nom);
-    const col = couleurCorps(c);
-    return { color: col, weight: 1.2, fillColor: col, fillOpacity: c ? 0.22 : 0.12, dashArray: c ? null : "4 3" };
+    // Carte sobre : les autres territoires en pointillé fin, sans remplissage
+    return { color: couleurTerrAutres(), weight: 1, opacity: 0.9, dashArray: "4 3", fill: true, fillOpacity: 0 };
   }
-  function restylerMunicipal() { etat.couches.mun.setStyle(styleMunicipal); }
+  function restylerMunicipal() { /* carte sobre : même trait pour tous les corps municipaux */ }
 
   /* Caméras : les noms de champs du MTMD sont détectés automatiquement */
   function champCamera(p) {
@@ -10745,6 +10773,14 @@ Format :
     liste.hidden = true; liste.innerHTML = "";
     q = q.trim();
     if (!q) return;
+    // « 30 62 », « A-30 km 62,4 », « route 116 km 12 » : route + kilomètre
+    const rk = q.match(/^\s*(?:(a|r|aut(?:oroute)?|route)[\s.-]*)?(\d{1,3})\s*(?:,|\s)\s*(?:km\s*)?(\d{1,3}(?:[.,]\d+)?)\s*$/i);
+    if (rk && (rk[1] || /km/i.test(q) || !rk[3].includes(".") || !/[.,]/.test(q.replace(rk[3], "")))) {
+      if (rk[1] || /km/i.test(q) || +rk[2] < 40 || +rk[2] > 50) {
+        $("#km-route").value = rk[2]; $("#km-km").value = rk[3];
+        $("#form-km").requestSubmit(); return;
+      }
+    }
     const c = q.match(/^\s*(-?\d{1,2}(?:[.,]\d+)?)\s*[,; ]\s*(-?\d{1,3}(?:[.,]\d+)?)\s*$/);
     if (c) {
       let lat = parseFloat(c[1].replace(",", ".")), lon = parseFloat(c[2].replace(",", "."));
@@ -10792,15 +10828,112 @@ Format :
   $("#form-adresse").addEventListener("submit", (e) => { e.preventDefault(); $("#adresse-q").blur(); chercherAdresse($("#adresse-q").value); });
   $("#adresse-q").addEventListener("input", (e) => { if (!e.target.value) { $("#adresse-res").hidden = true; } });
 
+  /* ---------------- Position en direct ----------------
+     Ma position suivie sur la carte : autoroute, direction, kilomètre, municipalité et poste, mis à jour en roulant.
+     Tout reste sur l'appareil. Toucher le bouton de nouveau arrête le suivi. */
+  const direct = { id: null, marque: null, rayon: null, dernier: null, res: null, centrer: true, calcul: 0 };
+  function arreterDirect() {
+    if (direct.id != null) navigator.geolocation.clearWatch(direct.id);
+    direct.id = null; direct.dernier = null; direct.res = null;
+    try { if (direct.marque) etat.carte.removeLayer(direct.marque); if (direct.rayon) etat.carte.removeLayer(direct.rayon); } catch { /* rien */ }
+    direct.marque = direct.rayon = null;
+    $("#carte-direct").hidden = true; $("#btn-position").setAttribute("aria-pressed", "false");
+  }
+  async function majDirect(p) {
+    const lat = p.coords.latitude, lon = p.coords.longitude, prec = Math.round(p.coords.accuracy || 0), carte = etat.carte;
+    if (!carte) return;
+    const ll = [lat, lon];
+    if (!direct.marque) {
+      direct.rayon = L.circle(ll, { radius: Math.max(5, prec), color: "#2A6CFF", weight: 1, opacity: 0.4, fillColor: "#2A6CFF", fillOpacity: 0.12, interactive: false }).addTo(carte);
+      direct.marque = L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#2A6CFF", fillOpacity: 1, interactive: false }).addTo(carte);
+      carte.setView(ll, Math.max(carte.getZoom(), 14));
+    } else {
+      // remplacer plutôt que déplacer : fonctionne pareil avec Leaflet et la carte Apple
+      carte.removeLayer(direct.marque); carte.removeLayer(direct.rayon);
+      direct.rayon = L.circle(ll, { radius: Math.max(5, prec), color: "#2A6CFF", weight: 1, opacity: 0.4, fillColor: "#2A6CFF", fillOpacity: 0.12, interactive: false }).addTo(carte);
+      direct.marque = L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#2A6CFF", fillOpacity: 1, interactive: false }).addTo(carte);
+      if (direct.centrer) carte.setView(ll, carte.getZoom());
+    }
+    // Recalcul du lieu : au plus toutes les 4 s ou après 40 m
+    const maintenant = Date.now();
+    if (direct.dernier && maintenant - direct.calcul < 4000 && distanceM(lat, lon, direct.dernier[0], direct.dernier[1]) < 40) { rendreDirect(prec); return; }
+    direct.dernier = ll; direct.calcul = maintenant;
+    try { direct.res = await identifier(lat, lon); } catch { direct.res = { lat, lon }; }
+    if (direct.id != null) rendreDirect(prec);
+  }
+  async function rendreDirect(prec) {
+    const r = direct.res, el = $("#carte-direct"); if (!r || direct.id == null) return;
+    const rep = await charger("reperes.json").catch(() => ({}));
+    let route = "", km = "", dir = "";
+    if (r.borne && (r.autoroutier || r.borne.d <= 400)) {
+      const [no, , d] = r.borne.r, nr = nomRoute(no, rep), k = Math.round(r.borne.kmEstime * 10) / 10;
+      route = nr.court; dir = d ? dirNom(d) : ""; km = k.toLocaleString("fr-CA", { minimumFractionDigits: k % 1 ? 1 : 0, maximumFractionDigits: 1 });
+    }
+    const muni = r.muni ? r.muni.nom : r.municipalite ? r.municipalite.nom : "";
+    const corps = r.corps ? r.corps.nom : r.sq ? r.sq.NOM_UNIT : r.autoroutier ? r.autoroutier.NOM_UNIT : "";
+    const titre = route ? `${route}${dir ? ` direction ${dir.toLowerCase()}` : ""}` : muni || "Ma position";
+    const sous = [route ? muni : "", corps].filter(Boolean).join(" · ") || "Hors des territoires connus";
+    const num = route.replace(/^[AR]-/, "");
+    el.innerHTML = `<div class="cd-direct"><i></i>POSITION EN DIRECT${prec ? ` · ± ${prec} m` : ""}</div>
+      <div class="cd-ligne">${route ? `<span class="cd-ecusson${route.startsWith("R") ? " route" : ""}">${esc(num)}</span>` : `<span class="cd-ecusson lieu" aria-hidden="true">◎</span>`}
+        <div class="cd-txt"><b>${esc(titre)}</b><small>${esc(sous)}</small></div>
+        ${km ? `<div class="cd-km"><b>${esc(km)}</b><small>KM</small></div>` : ""}</div>
+      <button type="button" class="cd-stop" data-cd="stop" aria-label="Arrêter le suivi de position">✕</button>
+      <div class="cd-actions">${(etat.profil?.corps_police || "") === "Sûreté du Québec"
+        ? `<button type="button" class="cd-case" data-cd-copier="${r.lon.toFixed(6)}"><small>Longitude · R1</small><b>${r.lon.toFixed(6)}</b></button><button type="button" class="cd-case" data-cd-copier="${r.lat.toFixed(6)}"><small>Latitude · R1</small><b>${r.lat.toFixed(6)}</b></button>`
+        : `<button type="button" class="fort" data-cd-copier="${r.lon.toFixed(6)}, ${r.lat.toFixed(6)}">Copier pour R1</button>`}<button type="button" data-cd="details">Détails</button></div>`;
+    el.hidden = !$("#fiche-lieu").hidden;
+  }
+  $("#carte-direct").addEventListener("click", (e) => {
+    const c = e.target.closest("[data-cd-copier]"); if (c) return copier(c.dataset.cdCopier);
+    const b = e.target.closest("[data-cd]"); if (!b || !direct.res) return;
+    const r = direct.res;
+    if (b.dataset.cd === "details") { $("#carte-direct").hidden = true; ficheLieu(r, "Ma position"); }
+    if (b.dataset.cd === "stop") arreterDirect();
+  });
+  // La carte de position revient quand on ferme la fiche d'un lieu
+  new MutationObserver(() => { if (direct.id != null && $("#fiche-lieu").hidden && direct.res) $("#carte-direct").hidden = false; else if (!$("#fiche-lieu").hidden) $("#carte-direct").hidden = true; })
+    .observe($("#fiche-lieu"), { attributes: true, attributeFilter: ["hidden"] });
+  // Déplacer la carte avec le doigt : on arrête de recentrer (toucher la flèche pour recentrer)
+  { let bas = null; const z = $("#carte");
+    z.addEventListener("pointerdown", (e) => { bas = [e.clientX, e.clientY]; });
+    z.addEventListener("pointermove", (e) => { if (bas && direct.id != null && Math.hypot(e.clientX - bas[0], e.clientY - bas[1]) > 12) { direct.centrer = false; $("#btn-position").setAttribute("aria-pressed", "mixed"); } });
+    z.addEventListener("pointerup", () => { bas = null; }); }
   $("#btn-position").addEventListener("click", () => {
     if (!navigator.geolocation) return toast("La localisation n'est pas offerte sur cet appareil");
+    if (direct.id != null) {
+      // 1er toucher pendant le suivi : recentrer; si déjà centré, arrêter
+      if (!direct.centrer && direct.dernier) { direct.centrer = true; etat.carte.setView(direct.dernier, Math.max(etat.carte.getZoom(), 14)); $("#btn-position").setAttribute("aria-pressed", "true"); return; }
+      return arreterDirect();
+    }
     toast("Recherche de votre position…");
-    navigator.geolocation.getCurrentPosition(
-      (p) => etat.placer(p.coords.latitude, p.coords.longitude, "Ma position", 14),
-      () => toast("Position refusée ou introuvable. Autorisez la localisation pour ce site."),
-      { enableHighAccuracy: true, timeout: 15000 }
-    );
+    direct.centrer = true;
+    $("#btn-position").setAttribute("aria-pressed", "true");
+    direct.id = navigator.geolocation.watchPosition(majDirect, () => { arreterDirect(); toast("Position refusée ou introuvable. Autorisez la localisation pour ce site."); },
+      { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
   });
+
+  /* ---------------- Pastilles de couches, badge du poste, panneau Couches ---------------- */
+  function majPuces() {
+    $$("[data-puce]").forEach((b) => {
+      const cb = $("#c-" + b.dataset.puce);
+      b.setAttribute("aria-pressed", String(!!(cb && cb.checked)));
+      if (b.dataset.puce === "mien") b.hidden = $("#ligne-mien").hidden;
+      if (b.dataset.puce === "sq" || b.dataset.puce === "mun") b.hidden = false;
+    });
+  }
+  $("#carte-puces").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-puce]"); if (!b) return;
+    const cb = $("#c-" + b.dataset.puce); if (!cb) return;
+    cb.checked = !cb.checked; cb.dispatchEvent(new Event("change", { bubbles: true }));
+    majPuces();
+  });
+  $("#legende-corps").addEventListener("change", () => setTimeout(majPuces, 0));
+  new MutationObserver(majPuces).observe($("#ligne-mien"), { attributes: true, attributeFilter: ["hidden"] });
+  function fermerCouches() { $("#legende-bascule").setAttribute("aria-expanded", "false"); $("#legende-corps").hidden = true; $("#legende").classList.remove("ouverte"); }
+  $("#legende-fermer").addEventListener("click", fermerCouches);
+  // Le panneau Couches se ferme en touchant la carte
+  $("#carte").addEventListener("pointerdown", () => { if (!$("#legende-corps").hidden) fermerCouches(); });
 
   /* ---------------- Territoires ---------------- */
   async function initCorps() {

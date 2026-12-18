@@ -35,7 +35,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://skafnhlxlptmykboqzfq.supabase.co" crossorigin>
   <link rel="stylesheet" href="assets/polices/polices.css">
-  <link rel="stylesheet" href="styles.css?v=202612171343">
+  <link rel="stylesheet" href="styles.css?v=202612180334">
 </head>
 <body>
   <!-- Chargement -->
@@ -891,22 +891,19 @@
         <div class="carte-outils">
         <form id="form-adresse" class="adresse-barre" autocomplete="off" role="search">
           <label for="adresse-q" class="visuellement-cache">Adresse, lieu ou coordonnées</label>
-          <input id="adresse-q" type="search" placeholder="Rechercher une adresse ou un lieu" enterkeyhint="search">
+          <input id="adresse-q" type="search" placeholder="Adresse, lieu, route + km" enterkeyhint="search">
           <button type="submit" class="outil-carte outil-chercher" aria-label="Chercher l'adresse"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-          <button type="button" class="outil-carte" id="btn-outils-km" aria-expanded="false" aria-controls="form-km" title="Borne km et poste">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="5" y="3" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 15v6M9 21h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9 9h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-            <span class="visuellement-cache">Borne km et poste</span>
-          </button>
-          <button type="button" class="outil-carte" id="btn-position" title="Ma position">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-            <span class="visuellement-cache">Ma position</span>
-          </button>
-          <button type="button" class="outil-carte" id="btn-plein-ecran" aria-pressed="false" title="Plein écran">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span class="visuellement-cache">Plein écran</span>
-          </button>
+          <button type="button" class="badge-poste" id="btn-outils-km" aria-expanded="false" aria-controls="form-km" title="Borne km et poste"><i aria-hidden="true">◆</i><span id="badge-poste-txt">Km</span></button>
           <ul id="adresse-res" class="adresse-res" hidden></ul>
         </form>
+        <div class="carte-puces" id="carte-puces" role="group" aria-label="Couches rapides">
+          <button type="button" data-puce="mien" aria-pressed="false"><i style="background:var(--carte-mien)"></i>Mon territoire</button>
+          <button type="button" data-puce="km" aria-pressed="false"><i style="background:#1d7a43"></i>Bornes km</button>
+          <button type="button" data-puce="sq" aria-pressed="false">Postes SQ</button>
+          <button type="button" data-puce="mun" aria-pressed="false">Municipaux</button>
+          <button type="button" data-puce="511" aria-pressed="false">Québec 511</button>
+          <button type="button" data-puce="cam" aria-pressed="false">Caméras</button>
+        </div>
         <form id="form-km" class="km-barre" autocomplete="off" hidden>
           <div class="km-champ">
             <label for="km-route">Route</label>
@@ -922,36 +919,39 @@
             <select id="choix-unite"><option value="">Choisir un poste ou un corps de police…</option></select>
           </div>
         </form>
+        <div class="carte-rail" id="carte-rail">
+          <div class="rail-grp"><button class="rail-btn" id="legende-bascule" type="button" aria-expanded="false" title="Couches" aria-controls="legende-corps"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z M3 13l9 5 9-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="visuellement-cache">Couches</span></button><button type="button" class="rail-btn" id="btn-nuit" aria-pressed="false" title="Carte de nuit"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="visuellement-cache">Carte de nuit</span></button><button type="button" class="rail-btn" id="btn-plein-ecran" aria-pressed="false" title="Plein écran">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="visuellement-cache">Plein écran</span>
+          </button></div>
+          <div class="rail-grp"><button type="button" class="rail-btn" id="btn-position" title="Ma position">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+            <span class="visuellement-cache">Ma position</span>
+          </button></div>
+          <div class="rail-grp"><button type="button" class="rail-btn" id="btn-repere" aria-pressed="false" title="Ajouter un repère personnel"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 7v6M9 10h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="visuellement-cache">Repère</span></button><button type="button" class="rail-btn" id="btn-mesure" aria-pressed="false" title="Mesurer une distance"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 17 17 3l4 4L7 21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="visuellement-cache">Mesurer</span></button></div>
         </div>
-
-        <button type="button" class="btn-repere" id="btn-repere" aria-pressed="false" title="Ajouter un repère personnel"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 7v6M9 10h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Repère</span></button>
-        <button type="button" class="btn-repere btn-mesure" id="btn-mesure" aria-pressed="false" title="Mesurer une distance"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 17 17 3l4 4L7 21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Mesurer</span></button>
+        </div>
         <div class="mesure-boite" id="mesure-boite" hidden><b id="mesure-total">0 m</b><small id="mesure-aide">Touchez la carte pour ajouter des points</small><button type="button" class="lien" id="mesure-annuler">Effacer</button><button type="button" class="lien" id="mesure-fin">Terminer</button></div>
         <div class="legende" id="legende">
-          <button class="legende-tete" id="legende-bascule" aria-expanded="false" aria-controls="legende-corps"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z M3 13l9 5 9-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Couches</span></button>
           <div class="legende-corps" id="legende-corps" hidden>
             <p class="legende-profil" id="legende-profil" hidden></p>
-            <div class="fond-choix" role="radiogroup" aria-label="Fond de carte">
-              <button type="button" role="radio" data-fond="plan" aria-checked="true">Plan</button>
-              <button type="button" role="radio" data-fond="satellite" aria-checked="false">Satellite</button>
+            <div class="legende-titre"><h3>Couches</h3><button type="button" class="btn-icone fermer" id="legende-fermer" aria-label="Fermer les couches">✕</button></div>
+            <div class="fond-choix fond-tuiles" role="radiogroup" aria-label="Fond de carte">
+              <button type="button" role="radio" data-fond="plan" aria-checked="true"><i class="ap-sobre"></i>Sobre</button>
+              <button type="button" role="radio" data-fond="nuit" aria-checked="false"><i class="ap-nuit"></i>Nuit</button>
+              <button type="button" role="radio" data-fond="satellite" aria-checked="false"><i class="ap-sat"></i>Satellite</button>
             </div>
-            <label id="ligne-mien" hidden><input type="checkbox" id="c-mien" checked> <i class="pastille mien"></i><span id="txt-mien">Mon territoire</span></label>
-            <label><input type="checkbox" id="c-sq" checked> <i class="pastille sq"></i>Postes SQ (MRC)</label>
-            <label><input type="checkbox" id="c-mun" checked> <i class="pastille mun"></i>Corps de police municipaux</label>
-            <label><input type="checkbox" id="c-aut" checked> <i class="trait aut"></i>Patrouille autoroutière SQ</label>
-            <label><input type="checkbox" id="c-km" checked> <i class="pastille km"></i>Bornes km (MTMD)</label>
-            <label><input type="checkbox" id="c-sorties"> <i class="pastille sortie"></i>Sorties d'autoroute</label>
-            <label><input type="checkbox" id="c-bur"> <i class="pastille bur"></i>Bureaux SQ</label>
-            <label><input type="checkbox" id="c-limites"> <i class="trait limites"></i>Limites et codes municipaux</label>
-            <label><input type="checkbox" id="c-cam"> <i class="pastille cam"></i>Caméras MTMD</label>
-            <label><input type="checkbox" id="c-autres"> <i class="pastille autres"></i>Autres postes (municipaux, GRC…)</label>
-            <label><input type="checkbox" id="c-511"> <i class="trait t511"></i>Entraves et travaux (Québec 511)</label>
-            <label><input type="checkbox" id="c-lieux"> <i class="pastille lieux"></i>Urgences, palais de justice, détention</label>
-            <label><input type="checkbox" id="c-districts"> <i class="pastille districts"></i>Districts judiciaires</label>
-            <label><input type="checkbox" id="c-reperes" checked> <i class="pastille repere"></i>Mes repères</label>
+            <label class="leg-auto"><input type="checkbox" id="c-nuit-auto" checked> Nuit automatique le soir (19 h à 7 h)</label>
+            <h4 class="leg-groupe">Territoires</h4>
+            <label id="ligne-mien" hidden><input type="checkbox" id="c-mien" checked> <i class="pastille mien"></i><span id="txt-mien">Mon territoire</span></label><label><input type="checkbox" id="c-sq" checked> <i class="pastille sq"></i>Postes SQ (MRC)</label><label><input type="checkbox" id="c-mun" checked> <i class="pastille mun"></i>Corps de police municipaux</label><label><input type="checkbox" id="c-limites"> <i class="trait limites"></i>Limites et codes municipaux</label><label><input type="checkbox" id="c-autres"> <i class="pastille autres"></i>Autres postes (municipaux, GRC…)</label><label><input type="checkbox" id="c-districts"> <i class="pastille districts"></i>Districts judiciaires</label>
+            <h4 class="leg-groupe">Route</h4>
+            <label><input type="checkbox" id="c-km" checked> <i class="pastille km"></i>Bornes km (MTMD)</label><label><input type="checkbox" id="c-sorties"> <i class="pastille sortie"></i>Sorties d'autoroute</label><label><input type="checkbox" id="c-aut" checked> <i class="trait aut"></i>Patrouille autoroutière SQ</label><label><input type="checkbox" id="c-511"> <i class="trait t511"></i>Entraves et travaux (Québec 511)</label><label><input type="checkbox" id="c-cam"> <i class="pastille cam"></i>Caméras MTMD</label>
+            <h4 class="leg-groupe">Lieux</h4>
+            <label><input type="checkbox" id="c-bur"> <i class="pastille bur"></i>Bureaux SQ</label><label><input type="checkbox" id="c-lieux"> <i class="pastille lieux"></i>Urgences, palais de justice, détention</label><label><input type="checkbox" id="c-reperes" checked> <i class="pastille repere"></i>Mes repères</label>
           </div>
         </div>
         <div id="fiche-lieu" class="fiche" hidden></div>
+        <div id="carte-direct" class="carte-direct" hidden aria-live="polite"></div>
       </div>
       <p class="source">Données : MTMD, Québec 511, SQ, MRNF (Données Québec, CC-BY 4.0) · © OpenStreetMap (ODbL) · imagerie © Esri</p>
     </section>
@@ -2845,10 +2845,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=202612171343"></script>
+  <script src="config.js?v=202612180334"></script>
   <script src="assets/lib/supabase-2.45.4.js"></script>
-  <script src="i18n.js?v=202612171343"></script>
-  <script src="saison.js?v=202612171343"></script>
-  <script src="app.js?v=202612171343"></script>
+  <script src="i18n.js?v=202612180334"></script>
+  <script src="saison.js?v=202612180334"></script>
+  <script src="app.js?v=202612180334"></script>
 </body>
 </html>
