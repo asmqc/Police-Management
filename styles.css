@@ -4192,3 +4192,12 @@ html body .vue-carte .adresse-barre input { background: transparent !important; 
 .vue-carte.carte-nuit .fs-gps-champ { background: rgba(24, 160, 88, .12); border-color: rgba(24, 160, 88, .35); }
 .vue-carte.carte-nuit .fs-gps-champ small { color: #6fd79b; }
 .vue-carte.carte-nuit .fs-gps-champ b { color: #e8fff0; }
+/* Position en direct : autopatrouille */
+.auto-patrouille { background: none; border: 0; }
+.auto-patrouille svg { display: block; transition: transform .6s ease; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .3)); }
+.auto-patrouille.nuit svg { filter: drop-shadow(0 0 6px rgba(255, 197, 61, .55)); }
+@media (prefers-reduced-motion: no-preference) {
+  .auto-patrouille .gyro-r { animation: gyro 1s steps(1) infinite; }
+  .auto-patrouille .gyro-b { animation: gyro 1s steps(1) infinite .5s; }
+}
+@keyframes gyro { 50% { opacity: .35; } }

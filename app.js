@@ -10831,10 +10831,20 @@ Format :
   /* ---------------- Position en direct ----------------
      Ma position suivie sur la carte : autoroute, direction, kilomètre, municipalité et poste, mis à jour en roulant.
      Tout reste sur l'appareil. Toucher le bouton de nouveau arrête le suivi. */
-  const direct = { id: null, marque: null, rayon: null, dernier: null, res: null, centrer: true, calcul: 0 };
+  const direct = { id: null, marque: null, rayon: null, dernier: null, res: null, centrer: true, calcul: 0, cap: 0, precedent: null };
+  const capEntre = (a, b) => { const r = Math.PI / 180, y = Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r), x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r); return (Math.atan2(y, x) / r + 360) % 360; };
+  // Petite autopatrouille vue du dessus (dessin générique), tournée dans la direction du déplacement
+  const autoPatrouille = (cap) => `<svg viewBox="-22 -22 44 44" width="44" height="44" aria-hidden="true" style="transform:rotate(${Math.round(cap)}deg)">
+    <ellipse cx="0" cy="2" rx="11" ry="18" fill="rgba(0,0,0,.25)"/>
+    <rect x="-9.5" y="-18" width="19" height="36" rx="6.5" fill="#fff" stroke="#0A1230" stroke-width="1.6"/>
+    <rect x="-9.5" y="-6.5" width="19" height="11.5" fill="#1f3f8f"/>
+    <path d="M-7.3 -12.3 Q0 -16 7.3 -12.3 L6.6 -8 L-6.6 -8Z" fill="#2b3a55"/>
+    <path d="M-6.6 8.7 L6.6 8.7 L7.3 13 Q0 15.3 -7.3 13Z" fill="#2b3a55"/>
+    <rect class="gyro-r" x="-6.6" y="-4.4" width="6.4" height="3.6" rx="1.1" fill="#ff3b3b"/><rect class="gyro-b" x="0.2" y="-4.4" width="6.4" height="3.6" rx="1.1" fill="#2f6bff"/>
+    <rect x="-8.7" y="-17.4" width="3" height="2.2" rx=".8" fill="#ffe9a8"/><rect x="5.7" y="-17.4" width="3" height="2.2" rx=".8" fill="#ffe9a8"/></svg>`;
   function arreterDirect() {
     if (direct.id != null) navigator.geolocation.clearWatch(direct.id);
-    direct.id = null; direct.dernier = null; direct.res = null;
+    direct.id = null; direct.dernier = null; direct.res = null; direct.precedent = null;
     try { if (direct.marque) etat.carte.removeLayer(direct.marque); if (direct.rayon) etat.carte.removeLayer(direct.rayon); } catch { /* rien */ }
     direct.marque = direct.rayon = null;
     $("#carte-direct").hidden = true; $("#btn-position").setAttribute("aria-pressed", "false");
@@ -10843,17 +10853,19 @@ Format :
     const lat = p.coords.latitude, lon = p.coords.longitude, prec = Math.round(p.coords.accuracy || 0), carte = etat.carte;
     if (!carte) return;
     const ll = [lat, lon];
-    if (!direct.marque) {
-      direct.rayon = L.circle(ll, { radius: Math.max(5, prec), color: "#2A6CFF", weight: 1, opacity: 0.4, fillColor: "#2A6CFF", fillOpacity: 0.12, interactive: false }).addTo(carte);
-      direct.marque = L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#2A6CFF", fillOpacity: 1, interactive: false }).addTo(carte);
-      carte.setView(ll, Math.max(carte.getZoom(), 14));
-    } else {
-      // remplacer plutôt que déplacer : fonctionne pareil avec Leaflet et la carte Apple
-      carte.removeLayer(direct.marque); carte.removeLayer(direct.rayon);
-      direct.rayon = L.circle(ll, { radius: Math.max(5, prec), color: "#2A6CFF", weight: 1, opacity: 0.4, fillColor: "#2A6CFF", fillOpacity: 0.12, interactive: false }).addTo(carte);
-      direct.marque = L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#2A6CFF", fillOpacity: 1, interactive: false }).addTo(carte);
-      if (direct.centrer) carte.setView(ll, carte.getZoom());
-    }
+    // Direction : celle de l'iPhone en mouvement, sinon calculée entre deux positions, sinon la dernière connue
+    const h = p.coords.heading;
+    if (Number.isFinite(h) && (p.coords.speed == null || p.coords.speed > 1)) direct.cap = h;
+    else if (direct.precedent && distanceM(lat, lon, direct.precedent[0], direct.precedent[1]) > 15) direct.cap = capEntre(direct.precedent, ll);
+    if (!direct.precedent || distanceM(lat, lon, direct.precedent[0], direct.precedent[1]) > 15) direct.precedent = ll;
+    const premier = !direct.marque;
+    try { if (direct.marque) carte.removeLayer(direct.marque); if (direct.rayon) carte.removeLayer(direct.rayon); } catch { /* rien */ }
+    // remplacer plutôt que déplacer : fonctionne pareil avec Leaflet et la carte Apple
+    const nuit = etat.fondCarte === "nuit", teinte = nuit ? "#FFC53D" : "#2A6CFF";
+    direct.rayon = L.circle(ll, { radius: Math.max(8, prec), color: teinte, weight: 1, opacity: 0.35, fillColor: teinte, fillOpacity: nuit ? 0.16 : 0.12, interactive: false }).addTo(carte);
+    direct.marque = L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: "auto-patrouille" + (nuit ? " nuit" : ""), html: autoPatrouille(direct.cap || 0), iconSize: [44, 44], iconAnchor: [22, 22] }) }).addTo(carte);
+    if (premier) carte.setView(ll, Math.max(carte.getZoom(), 14));
+    else if (direct.centrer) carte.setView(ll, carte.getZoom());
     // Recalcul du lieu : au plus toutes les 4 s ou après 40 m
     const maintenant = Date.now();
     if (direct.dernier && maintenant - direct.calcul < 4000 && distanceM(lat, lon, direct.dernier[0], direct.dernier[1]) < 40) { rendreDirect(prec); return; }
