@@ -7000,7 +7000,7 @@ Format :
           const fc = await charger(fichier);
           let terr = fc.features.filter((x) => x.properties.NOM_UNIT === unite);
           // Tracé précis (aligné sur les routes) quand il existe; sinon le tracé simplifié du fichier public
-          if (pp.CAT_UNIT === "Poste autoroutier") { const precis = await territoirePrecis(unite); if (precis) { terr = [precis]; exclureDeCoucheAut(unite); } }
+          if (pp.CAT_UNIT === "Poste autoroutier") { exclureDeCoucheAut(unite); const precis = await territoirePrecis(unite); if (precis) terr = [precis]; }
           if (terr.length) { const l = L.geoJSON({ type: "FeatureCollection", features: terr }, { interactive: false, style: pp.CAT_UNIT === "Poste autoroutier" ? { ...style, weight: 4, opacity: 0.9 } : style }).addTo(g); bornes = l.getBounds(); }
           const [lon, lat] = f.geometry.coordinates;
           L.circleMarker([lat, lon], { radius: 7, color: "#fff", weight: 2.5, fillColor: style.color, fillOpacity: 1 }).bindTooltip(titre).addTo(g);
