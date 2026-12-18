@@ -4201,3 +4201,7 @@ html body .vue-carte .adresse-barre input { background: transparent !important; 
   .auto-patrouille .gyro-b { animation: gyro 1s steps(1) infinite .5s; }
 }
 @keyframes gyro { 50% { opacity: .35; } }
+/* La carte Apple ne peut pas passer par-dessus les boutons */
+.vue-carte #carte { isolation: isolate; z-index: 0; }
+.carte-rail, .carte-rail .rail-btn { touch-action: manipulation; pointer-events: auto; }
+.vue-carte .carte-rail { z-index: 820; }

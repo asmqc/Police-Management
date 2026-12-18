@@ -13214,6 +13214,10 @@ Format :
     if (l.length) b.innerHTML = `<span class="sec-ico" aria-hidden="true">🚨</span><span><b>${l.length} alerte${l.length > 1 ? "s" : ""} de sécurité à vérifier</b><small>${esc(SEC_TYPES[l[0].type]?.t || "")} · ${esc([l[0].grade, l[0].nom].filter(Boolean).join(" "))}</small></span><i>›</i>`;
   }
   $("#ac-securite").addEventListener("click", () => { afficherVue("admin"); const t = $("[data-adm-onglet='notifications']"); if (t) t.click(); });
+  // Administrateur : les erreurs de l'app s'affichent (pour diagnostiquer sur l'iPhone sans console)
+  const voirErreur = (m) => { try { if (estAdmin()) toast("⚠️ " + String(m || "Erreur inconnue").slice(0, 160)); } catch { /* rien */ } };
+  window.addEventListener("error", (e) => voirErreur(e.message + (e.lineno ? ` (ligne ${e.lineno})` : "")));
+  window.addEventListener("unhandledrejection", (e) => voirErreur(e.reason && (e.reason.message || e.reason)));
   /* ---------------- Récap du mois (bêta, administrateur) ----------------
      Le 1er du mois, un résumé du mois précédent : paie versée (estimée), temps supplémentaire, quarts et constats.
      Tout est calculé sur l'appareil à partir de l'horaire, des réglages de paie et des statistiques CSR (iPhone). Rien n'est envoyé. */
