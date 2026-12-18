@@ -41,12 +41,12 @@
   // Historique des constats et Statistiques CSR : offerts seulement dans l'app iPhone / iPad (stockage local protégé par iOS)
   const surAppIOS = () => !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.registre);
   const VUES_IOS_SEUL = ["constats", "statscsr", "calepin", "activite"];
-  /* Site web limité (décembre 2026) : sur le web, seulement l'horaire, la carte (et ce qui s'y rattache), les rabais police,
+  /* Site web limité (décembre 2026) : sur le web, seulement l'horaire, la carte (et ce qui s'y rattache), les lois et règlements, les rabais police,
      l'inscription et le compte. Tout le reste, y compris l'administration, se fait dans l'app iPhone (Face ID).
      Mettre WEB_LIMITE_ACTIF à true pour l'activer. « ?web-limite » dans l'adresse permet de le prévisualiser. */
   const WEB_LIMITE_ACTIF = false;
-  const VUES_WEB = ["accueil", "horaire", "carte", "corps", "entreprises", "compte", "reglages", "apropos", "aide", "verrou", "iphone", "fonctions"];
-  const RACC_WEB = ["horaire", "heures", "commun", "partage", "posteh", "tsposte", "betaposte", "groupes", "position", "carte", "corps", "entreprises", "reglages", "compte", "apropos"];
+  const VUES_WEB = ["accueil", "horaire", "carte", "csr", "meteo", "corps", "entreprises", "compte", "reglages", "apropos", "aide", "verrou", "iphone", "fonctions"];
+  const RACC_WEB = ["csr", "vitesse", "meteo", "horaire", "heures", "commun", "partage", "posteh", "tsposte", "betaposte", "groupes", "position", "carte", "corps", "entreprises", "reglages", "compte", "apropos"];
   const webLimite = () => { try { return !surAppIOS() && (WEB_LIMITE_ACTIF || /[?&]web-limite\b/.test(location.search)); } catch { return false; } };
   // Effet de verre allégé sur les appareils modestes (flou moins coûteux)
   try { if ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4 && !/iPhone|iPad|Mac/.test(navigator.userAgent))) document.documentElement.classList.add("verre-leger"); } catch { /* facultatif */ }
