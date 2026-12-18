@@ -4205,3 +4205,24 @@ html body .vue-carte .adresse-barre input { background: transparent !important; 
 .vue-carte #carte { isolation: isolate; z-index: 0; }
 .carte-rail, .carte-rail .rail-btn { touch-action: manipulation; pointer-events: auto; }
 .vue-carte .carte-rail { z-index: 820; }
+
+/* ================= Site web limité (horaire, carte, rabais) ================= */
+.web-limite-seul { display: none !important; }
+html.web-limite .web-limite-seul { display: revert !important; }
+html.web-limite .nav button.web-limite-seul { display: grid !important; }
+html.web-limite .nav [data-vue="paie"], html.web-limite .nav [data-vue="csr"] { display: none !important; }
+html.web-limite .nav [data-vue="carte"] { display: grid !important; }
+html.web-limite :is(#ac-securite, #ac-recap, #ac-admin, #ac-msg, #btn-admin-haut) { display: none !important; }
+.ac-iphone { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; padding: 16px 18px; border-radius: 20px; background: #0A1230; color: #fff; text-decoration: none; }
+html.web-limite .ac-iphone.web-limite-seul { display: flex !important; }
+.ac-iphone-txt { display: grid; gap: 3px; min-width: 0; }
+.ac-iphone-txt b { font-weight: 900; font-size: 1.02rem; }
+.ac-iphone-txt small { color: #c9d4e3; font-size: .82rem; line-height: 1.35; }
+.ac-iphone-as { margin-left: auto; flex: none; background: #fff; color: #111; border-radius: 10px; padding: 9px 13px; font-weight: 800; font-size: .82rem; }
+.iphone-seul { max-width: 440px; margin: 30px auto; padding: 26px 22px; border-radius: 22px; background: var(--surface); text-align: center; box-shadow: var(--ombre, 0 2px 10px rgba(0,0,0,.08)); }
+.iphone-ico { font-size: 2.6rem; }
+.iphone-seul h2 { margin: 8px 0; font-weight: 900; font-size: 1.3rem; }
+.iphone-seul p { color: var(--fg-doux); line-height: 1.45; }
+.iphone-seul ul { list-style: none; padding: 0; margin: 16px 0; text-align: left; display: grid; gap: 8px; font-weight: 700; }
+.iphone-seul li::before { content: "✓ "; color: #18a058; }
+.iphone-seul .btn-principal, .iphone-seul .btn-secondaire { display: block; width: 100%; text-align: center; text-decoration: none; margin-top: 10px; }

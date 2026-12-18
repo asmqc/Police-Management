@@ -41,6 +41,13 @@
   // Historique des constats et Statistiques CSR : offerts seulement dans l'app iPhone / iPad (stockage local protégé par iOS)
   const surAppIOS = () => !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.registre);
   const VUES_IOS_SEUL = ["constats", "statscsr", "calepin", "activite"];
+  /* Site web limité (décembre 2026) : sur le web, seulement l'horaire, la carte (et ce qui s'y rattache), les rabais police,
+     l'inscription et le compte. Tout le reste, y compris l'administration, se fait dans l'app iPhone (Face ID).
+     Mettre WEB_LIMITE_ACTIF à true pour l'activer. « ?web-limite » dans l'adresse permet de le prévisualiser. */
+  const WEB_LIMITE_ACTIF = false;
+  const VUES_WEB = ["accueil", "horaire", "carte", "corps", "entreprises", "compte", "reglages", "apropos", "aide", "verrou", "iphone", "fonctions"];
+  const RACC_WEB = ["horaire", "heures", "commun", "partage", "posteh", "tsposte", "betaposte", "groupes", "position", "carte", "corps", "entreprises", "reglages", "compte", "apropos"];
+  const webLimite = () => { try { return !surAppIOS() && (WEB_LIMITE_ACTIF || /[?&]web-limite\b/.test(location.search)); } catch { return false; } };
   // Effet de verre allégé sur les appareils modestes (flou moins coûteux)
   try { if ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4 && !/iPhone|iPad|Mac/.test(navigator.userAgent))) document.documentElement.classList.add("verre-leger"); } catch { /* facultatif */ }
   // App iOS « glass » : les barres (haut et onglets) sont natives, le site cache les siennes
@@ -676,7 +683,7 @@
     if (p.doit_changer_mdp) { montrer("#ecran-mdp-temp"); $("#mt-mdp").focus(); return; }
     majBarreCompte();
     $("#menu-admin").hidden = p.role !== "admin";
-    $("#btn-admin-haut").hidden = p.role !== "admin";
+    $("#btn-admin-haut").hidden = p.role !== "admin" || webLimite();
     majOngletConstats();
     if (p.role === "admin") await exigerMfaAdmin();
     if (p.role === "admin") { document.body.classList.add("est-admin"); comptesApprouves().then(() => remplirCorpsAdmin()); }
@@ -1619,10 +1626,27 @@ Question : ${question}
   })();
 
   /* ---------------- Navigation ---------------- */
+  // Site web limité : écran « app iPhone seulement » pour une fonction retirée du web
+  const NOMS_IPHONE = { paie: "Ma paie", csr: "Lois et règlements", admin: "Administration", meteo: "Météo et 511", forum: "Forum", idees: "Idées",
+    convention: "Contrat de travail", comparatif: "Comparer les conventions", soutien: "Bien-être", constats: "Historique des constats", statscsr: "Statistiques CSR",
+    calepin: "Calepin", activite: "Rapport d'activité", feuille: "Feuille de poste", messages: "Messages", groupes: "Calendriers de groupe" };
+  function preparerIphoneSeul(nom) {
+    const t = NOMS_IPHONE[nom] || (RACC_ACCUEIL[nom] && RACC_ACCUEIL[nom].t) || "Cette fonction";
+    $("#iphone-titre").textContent = `${t} · app iPhone seulement`;
+  }
+  function appliquerWebLimite() {
+    const on = webLimite();
+    document.documentElement.classList.toggle("web-limite", on);
+    if (!on) return;
+    $("#btn-admin-haut").hidden = true;
+    ["#ac-securite", "#ac-recap", "#ac-admin", "#ac-msg"].forEach((q) => { const e = $(q); if (e) e.hidden = true; });
+  }
   function afficherVue(nom) {
     if (nom !== "carte") { try { if (direct.id != null) arreterDirect(); } catch { /* carte pas encore prête */ } }
     if (nom === "messages") nom = FEUILLE_OFFERTE ? "feuille" : "forum"; // messagerie retirée le 13 novembre 2026
     if (nom === "feuille" && !FEUILLE_OFFERTE) nom = "fonctions"; // feuille de poste retirée pour le moment
+    if (webLimite() && !VUES_WEB.includes(nom)) { preparerIphoneSeul(nom); nom = "iphone"; }
+    appliquerWebLimite();
     if (nom === "paie") { ouvrirPaie(); return; }
     // Sur le web : la page s'ouvre, mais affiche seulement « Uniquement disponible sur l'app iOS »
     if (VUES_IOS_SEUL.includes(nom)) { const sv = $("#vue-" + nom); if (sv) sv.classList.toggle("ios-seul", !surAppIOS()); }
@@ -1785,6 +1809,8 @@ Question : ${question}
     if (v === "csr" && nav2() && $("[data-csr-onglet='vitesse'][aria-selected='true']")) { ongletLois("articles"); majOngletCourant(); }
   }));
   $("#btn-admin-haut").addEventListener("click", () => afficherVue("admin"));
+  $$("[data-vue-aller]").forEach((b) => b.addEventListener("click", () => afficherVue(b.dataset.vueAller)));
+  appliquerWebLimite();
   /* Cinq onglets, un par besoin : Accueil · Horaire · Paie · Terrain · Poste.
      Chaque section n'a qu'une seule place; les sous-onglets (Paie, Terrain, Poste) font le lien entre les vues existantes. */
   const contexteStats = () => { try { return stats.contexte; } catch { return "horaire"; } };
@@ -1837,6 +1863,7 @@ Question : ${question}
   // Paie : Paie · Banques · Temps supp. · Dépenses · Retraite (SQ) et Contrat de travail
   const MODES_PAIE = ["paie", "banques", "ts", "depenses", "retraite"];
   function ouvrirPaie(mode) {
+    if (webLimite()) { preparerIphoneSeul("paie"); afficherVue("iphone"); return; }
     stats.contexte = "paie";
     $("#vue-horaire").classList.add("ctx-paie");
     if (hr.vue || hr.cible === "conjoint") { hr.vue = null; hr.cible = "moi"; const q = $("#hr-qui"); if (q) q.value = ""; }
@@ -2863,7 +2890,7 @@ Question : ${question}
     soutien: { t: "Bien-être", s: "Aide gratuite et confidentielle", i: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>' },
   };
   if (!surAppIOS()) for (const k of VUES_IOS_SEUL) RACC_ACCUEIL[k].s = "Uniquement disponible sur l'app iOS";
-  const raccOffert = (k) => { if (k === "feuille" && !FEUILLE_OFFERTE) return false; const r = RACC_ACCUEIL[k]; return !!r && (!r.sq || estSQ()) && (!r.poste || estSQ() || estAdmin()) && (!r.admin || estAdmin()) && (!r.conv || accesConvention()); };
+  const raccOffert = (k) => { if (k === "feuille" && !FEUILLE_OFFERTE) return false; if (webLimite() && !RACC_WEB.includes(k)) return false; const r = RACC_ACCUEIL[k]; return !!r && (!r.sq || estSQ()) && (!r.poste || estSQ() || estAdmin()) && (!r.admin || estAdmin()) && (!r.conv || accesConvention()); };
   // Onglet « Fonctionnalités » de l'accueil : tous les outils, regroupés
   const GROUPES_FONCTIONS = [
     ["Pour moi", ["entreprises", "soutien"]],
@@ -3194,6 +3221,7 @@ Question : ${question}
   });
 
   function allerA(cible) {
+    if (webLimite() && !RACC_WEB.includes(cible)) { afficherVue(cible === "paie" || MODES_PAIE.includes(cible) ? "paie" : cible); return; }
     const ongletHoraire = { heures: "stats", posteh: "poste", tsposte: "ts", betaposte: "beta" }[cible];
     if (cible === "tsposte" && !estAdmin()) return;
     if (ongletHoraire) { stats.contexte = "horaire"; $("#vue-horaire").classList.remove("ctx-paie"); afficherVue("horaire"); const b = $(`[data-hr-vue='${ongletHoraire}']`); if (b) b.click(); majOngletCourant(); return; }
