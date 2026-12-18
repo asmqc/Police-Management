@@ -92,6 +92,20 @@
         return new mk.Style(o);
       };
 
+      // Cercle de rayon en mètres (précision de la position)
+      class Cercle extends Couche {
+        constructor(pos, opts) {
+          super();
+          opts = opts || {};
+          this._pos = ll(pos);
+          const o = new mk.CircleOverlay(coord(pos), Math.max(1, +opts.radius || 10), { style: style(opts, false) });
+          o.enabled = false; o._pmCouche = this;
+          this._ov = [o];
+        }
+        getBounds() { return new Bornes([[this._pos.lat, this._pos.lng]]); }
+        getLatLng() { return this._pos; }
+      }
+
       class Forme extends Couche {
         // anneaux : tableaux de [lat, lng]; polygone : vrai pour une surface
         constructor(parties, opts, polygone) {
@@ -405,6 +419,7 @@
         geoJSON: (fc, o) => new CoucheGeoJSON(fc, o),
         marker: (p, o) => new Marqueur(p, o, false),
         circleMarker: (p, o) => new Marqueur(p, { ...(o || {}) }, true),
+        circle: (p, o) => new Cercle(p, o),
         polyline: (pts, o) => new Forme([(pts || []).map((x) => { const p = ll(x); return [p.lat, p.lng]; })], o, false),
         polygon: (pts, o) => new Forme([[(pts || []).map((x) => { const p = ll(x); return [p.lat, p.lng]; })]], o, true),
         divIcon: (o) => new Icone(o),

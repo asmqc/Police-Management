@@ -10849,7 +10849,8 @@ Format :
     direct.marque = direct.rayon = null;
     $("#carte-direct").hidden = true; $("#btn-position").setAttribute("aria-pressed", "false");
   }
-  async function majDirect(p) {
+  async function majDirect(p) { try { await majDirectSuite(p); } catch (e) { console.warn("position en direct", e); if (!direct.erreurVue) { direct.erreurVue = true; toast("Position reçue, mais la carte n'a pas pu l'afficher. Touchez Rafraîchir."); } } }
+  async function majDirectSuite(p) {
     const lat = p.coords.latitude, lon = p.coords.longitude, prec = Math.round(p.coords.accuracy || 0), carte = etat.carte;
     if (!carte) return;
     const ll = [lat, lon];
@@ -10862,7 +10863,7 @@ Format :
     try { if (direct.marque) carte.removeLayer(direct.marque); if (direct.rayon) carte.removeLayer(direct.rayon); } catch { /* rien */ }
     // remplacer plutôt que déplacer : fonctionne pareil avec Leaflet et la carte Apple
     const nuit = etat.fondCarte === "nuit", teinte = nuit ? "#FFC53D" : "#2A6CFF";
-    direct.rayon = L.circle(ll, { radius: Math.max(8, prec), color: teinte, weight: 1, opacity: 0.35, fillColor: teinte, fillOpacity: nuit ? 0.16 : 0.12, interactive: false }).addTo(carte);
+    if (L.circle) direct.rayon = L.circle(ll, { radius: Math.max(8, prec), color: teinte, weight: 1, opacity: 0.35, fillColor: teinte, fillOpacity: nuit ? 0.16 : 0.12, interactive: false }).addTo(carte);
     direct.marque = L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: "auto-patrouille" + (nuit ? " nuit" : ""), html: autoPatrouille(direct.cap || 0), iconSize: [44, 44], iconAnchor: [22, 22] }) }).addTo(carte);
     if (premier) carte.setView(ll, Math.max(carte.getZoom(), 14));
     else if (direct.centrer) carte.setView(ll, carte.getZoom());
