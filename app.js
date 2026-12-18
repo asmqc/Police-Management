@@ -10921,8 +10921,12 @@ Format :
     toast("Recherche de votre position…");
     direct.centrer = true;
     $("#btn-position").setAttribute("aria-pressed", "true");
-    direct.id = navigator.geolocation.watchPosition(majDirect, () => { arreterDirect(); toast("Position refusée ou introuvable. Autorisez la localisation pour ce site."); },
-      { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+    // Une erreur passagère (signal GPS faible, délai) ne coupe pas le suivi; seul un refus l'arrête
+    let avertie = false;
+    direct.id = navigator.geolocation.watchPosition(majDirect, (err) => {
+      if (err && err.code === 1) { arreterDirect(); toast(surAppIOS() ? "Localisation refusée. Réglages › Police Management › Position : « Lorsque l'app est active »." : "Localisation refusée. Autorisez la position pour policemanagement.ca dans les réglages du navigateur."); return; }
+      if (!avertie && !direct.res) { avertie = true; toast("Recherche du signal GPS…"); }
+    }, { enableHighAccuracy: true, maximumAge: 3000 });
   });
 
   /* ---------------- Pastilles de couches, badge du poste, panneau Couches ---------------- */
