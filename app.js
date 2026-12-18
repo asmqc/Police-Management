@@ -21,6 +21,16 @@
     window.addEventListener("unhandledrejection", () => setTimeout(() => secours("Une mise à jour est peut-être en cours."), 1500));
   })();
 
+  // Administrateur : les erreurs de l'app s'affichent (pour diagnostiquer sur l'iPhone sans console).
+  // Erreurs gardées jusqu'à ce que le profil soit connu, puis montrées à l'administrateur seulement.
+  const erreursVues = [];
+  const voirErreur = (m) => {
+    const t = "⚠️ " + String(m || "Erreur inconnue").slice(0, 160);
+    try { if (estAdmin()) { toast(t); return; } } catch { /* profil pas encore chargé */ }
+    erreursVues.push(t); setTimeout(() => { try { if (estAdmin() && erreursVues.length) toast(erreursVues.splice(0).join(" · ")); } catch { /* rien */ } }, 8000);
+  };
+  window.addEventListener("error", (e) => voirErreur(e.message + (e.lineno ? ` (ligne ${e.lineno})` : "")));
+  window.addEventListener("unhandledrejection", (e) => voirErreur(e.reason && (e.reason.message || e.reason)));
   const C = window.PE_CONFIG;
   // Feuille de poste retirée pour le moment (17 novembre 2026). Mettre true pour la remettre : rien n'a été effacé.
   const FEUILLE_OFFERTE = false;
@@ -13214,10 +13224,6 @@ Format :
     if (l.length) b.innerHTML = `<span class="sec-ico" aria-hidden="true">🚨</span><span><b>${l.length} alerte${l.length > 1 ? "s" : ""} de sécurité à vérifier</b><small>${esc(SEC_TYPES[l[0].type]?.t || "")} · ${esc([l[0].grade, l[0].nom].filter(Boolean).join(" "))}</small></span><i>›</i>`;
   }
   $("#ac-securite").addEventListener("click", () => { afficherVue("admin"); const t = $("[data-adm-onglet='notifications']"); if (t) t.click(); });
-  // Administrateur : les erreurs de l'app s'affichent (pour diagnostiquer sur l'iPhone sans console)
-  const voirErreur = (m) => { try { if (estAdmin()) toast("⚠️ " + String(m || "Erreur inconnue").slice(0, 160)); } catch { /* rien */ } };
-  window.addEventListener("error", (e) => voirErreur(e.message + (e.lineno ? ` (ligne ${e.lineno})` : "")));
-  window.addEventListener("unhandledrejection", (e) => voirErreur(e.reason && (e.reason.message || e.reason)));
   /* ---------------- Récap du mois (bêta, administrateur) ----------------
      Le 1er du mois, un résumé du mois précédent : paie versée (estimée), temps supplémentaire, quarts et constats.
      Tout est calculé sur l'appareil à partir de l'horaire, des réglages de paie et des statistiques CSR (iPhone). Rien n'est envoyé. */
