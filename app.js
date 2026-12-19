@@ -1777,6 +1777,20 @@ Question : ${question}
           retenues: { federal: r.fed, quebec: r.qc, rrq: r.rrq + r.rrq2, ae: r.ae, rqap: r.rqap, autres: r.autres, total: r.total }, net: r.net,
           jours: p.jours.map((j) => ({ iso: j.iso, quart: nomQ(j.code), prevu: nomQ(j.prevu), h: j.h || null, primes: j.primes || 0, ts: (j.ts || 0) + (j.tsp || 0), banque: (j.banque || 0) + (j.tspBanque || 0), perdu: j.perdu || 0, sansTraitement: j.sansTraitement || 0 })) });
       },
+      // Entraves Québec 511 sur le territoire de l'unité (écran natif Météo et 511)
+      entraves: async () => {
+        if ($("#ecran-app").hidden) return JSON.stringify({ etat: "deconnecte" });
+        const terr = await territoire511();
+        if (!terr) return JSON.stringify({ etat: "sans-territoire" });
+        const { data, error } = await sb.functions.invoke("trafic-511", { method: "GET" });
+        if (error || !data || !data.features) return JSON.stringify({ etat: "indisponible", territoire: terr.nom });
+        const rang = (x) => (x.p.genre === "chantier" ? 1 : 0);
+        const l = data.features.filter((f) => dansTerritoire(f, terr)).map((f) => ({ p: f.properties || {}, pt: pointsGeo(f.geometry)[0] }))
+          .sort((a, c) => rang(a) - rang(c) || String(a.p.route || "").localeCompare(String(c.p.route || ""), "fr", { numeric: true }));
+        return JSON.stringify({ etat: "ok", territoire: terr.nom, liste: l.map((x) => ({ genre: x.p.genre || "", route: x.p.route ? String(x.p.route) : "",
+          titre: x.p.titre || x.p.travaux || "Entrave", lieu: [x.p.lieu, x.p.municipalite, x.p.direction].filter(Boolean).map(texte511).join(" · "),
+          lon: x.pt ? x.pt[0] : null, lat: x.pt ? x.pt[1] : null })) });
+      },
       banques: async () => {
         if ($("#ecran-app").hidden) return JSON.stringify({ etat: "deconnecte" });
         if (!estSQ()) return JSON.stringify({ etat: "non-sq" });
