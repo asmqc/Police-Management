@@ -1774,6 +1774,45 @@ Question : ${question}
       actualiserProfil: async () => { try { etat.profil = await chargerProfil(); majBarreCompte(); informerNatif(); } catch { /* sans gravité */ } },
       deconnecter: async () => { try { await sb.auth.signOut(); } catch { /* déjà déconnecté */ } return JSON.stringify({ ok: true }); },
       invitation: async () => { const { data, error } = await sb.rpc("mon_invitation"); return JSON.stringify(error ? { ok: false, erreur: traduireErreur(error) } : { ok: true, url: `https://policemanagement.ca/?invitation=${data}` }); },
+      // Compte de dépenses (SQ, annexe K) : liste du mois, ajout, modification, retrait, rapport PDF
+      depenses: async (a, m) => {
+        if ($("#ecran-app").hidden) return JSON.stringify({ etat: "deconnecte" });
+        try { await chargerDepenses(); } catch (e) { return JSON.stringify({ etat: "erreur", erreur: traduireErreur(e) }); }
+        const pre = `${a}-${String(+m + 1).padStart(2, "0")}`, calc = calculerDepenses();
+        const mois = dep.items.filter((d) => d.iso.startsWith(pre)).sort((x, y) => x.iso.localeCompare(y.iso));
+        const t = { repas: 0, kilometrage: 0, peage: 0, coucher: 0, autres: 0, total: 0, km: 0 };
+        for (const d of mois) { const c = calc[d.id]; for (const k of ["repas", "kilometrage", "peage", "coucher", "autres", "total"]) t[k] += c[k]; t.km += +d.km || 0; }
+        return JSON.stringify({ etat: "ok", taux: ANNEXE_K, total: t, items: mois.map((d) => ({ ...d, calc: calc[d.id] })) });
+      },
+      depenseEnregistrer: async (item) => {
+        try {
+          await chargerDepenses();
+          const n = (x) => { const v = parseFloat(String(x ?? "").replace(",", ".")); return v > 0 ? Math.round(v * 100) / 100 : 0; };
+          const ed = item.id && dep.items.find((d) => d.id === item.id);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(item.iso || "")) return JSON.stringify({ ok: false, erreur: "Choisissez la date" });
+          const x = { id: ed ? ed.id : (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())), iso: item.iso, motif: String(item.motif || "").trim().slice(0, 80),
+            dej: !!item.dej, din: !!item.din, soup: !!item.soup, nuit: !!item.nuit, zone: +item.zone || 0, km: n(item.km), kmExtra: n(item.kmExtra), peage: n(item.peage),
+            coucher: !!item.coucher, horsHotel: !!item.horsHotel && !!item.coucher, autre: n(item.autre), buanderie: n(item.buanderie), autreDesc: String(item.autreDesc || "").trim().slice(0, 120) };
+          if (!x.dej && !x.din && !x.soup && !x.nuit && !x.km && !x.kmExtra && !x.peage && !x.coucher && !x.autre && !x.buanderie) return JSON.stringify({ ok: false, erreur: "Inscrivez au moins un repas, des km, un coucher ou un déboursé" });
+          if (dep.items.length >= 1500 && !ed) return JSON.stringify({ ok: false, erreur: "Limite atteinte : retirez d'anciennes dépenses" });
+          const avant = dep.items;
+          dep.items = ed ? dep.items.map((d) => (d.id === ed.id ? x : d)) : [...dep.items, x];
+          try { await sauverDepenses(); } catch (e) { dep.items = avant; return JSON.stringify({ ok: false, erreur: traduireErreur(e) }); }
+          return JSON.stringify({ ok: true });
+        } catch (e) { return JSON.stringify({ ok: false, erreur: traduireErreur(e) }); }
+      },
+      depenseRetirer: async (id) => {
+        await chargerDepenses();
+        const avant = dep.items;
+        dep.items = dep.items.filter((d) => d.id !== id);
+        try { await sauverDepenses(); return JSON.stringify({ ok: true }); } catch (e) { dep.items = avant; return JSON.stringify({ ok: false, erreur: traduireErreur(e) }); }
+      },
+      depensesPdf: async (a, m) => {
+        await chargerDepenses();
+        stats.a = +a; stats.m = +m;
+        const pre = `${a}-${String(+m + 1).padStart(2, "0")}`;
+        rapportDepenses(dep.items.filter((d) => d.iso.startsWith(pre)).sort((x, y) => x.iso.localeCompare(y.iso)), calculerDepenses());
+      },
       // Récap du mois (administrateur pour l'instant)
       recap: async (mois) => {
         if ($("#ecran-app").hidden) return JSON.stringify({ etat: "deconnecte" });
