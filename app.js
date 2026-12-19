@@ -1926,6 +1926,53 @@ Question : ${question}
         return JSON.stringify({ numero: r.numero || "", numeroIncertain: !!r.numeroIncertain, article: r.article || "", articleIncertain: !!r.articleIncertain, codification: r.codification || "", lieu: r.lieu || "" });
       },
       libelleInfraction: async (article) => { await remplirArticlesCsr().catch(() => {}); return JSON.stringify({ libelle: await libelleInfraction(article) }); },
+      // Publier un horaire du poste (et bêta « Poste ») : la photo est lue par la même méthode que le site, sur l'appareil
+      lireHorairePhoto: async (b64, debut) => {
+        let canvas = null;
+        try {
+          const octets = Uint8Array.from(atob(String(b64 || "")), (c) => c.charCodeAt(0));
+          canvas = await preparerPhoto(new Blob([octets], { type: "image/jpeg" }), 4200);
+          const lu = await lireHoraire(canvas, /^\d{4}-\d{2}-\d{2}$/.test(debut || "") ? debut : aujourdhuiISO());
+          return JSON.stringify({ ok: true, mode: lu.mode, lecteur: lu.lecteur || "", conseils: (lu.conseils || []).map((c) => ({ t: c.t, grave: !!c.grave })),
+            categories: lu.categories || [], effectifs: lu.effectifs || [],
+            quarts: (lu.quarts || []).map((q) => ({ jour: q.jour, debut: q.debut || "", fin: q.fin || "", code: q.code || "", matricule: q.matricule || "", ts: !!q.ts, places: q.places || 1, cat: q.cat == null ? null : q.cat, auto: !!q.auto, doute: !!q.doute })) });
+        } catch (e) { return JSON.stringify({ ok: false, erreur: "Lecture impossible : " + String((e && e.message) || e).replace(/^Error:\s*/, "") + ". Entrez les quarts à la main." }); }
+        finally { if (canvas) { canvas.width = 0; canvas.height = 0; } }
+      },
+      heuresRotation: async () => JSON.stringify({ heures: (hr.config && hr.config.heures) || {} }),
+      publierHoraire: async (o) => {
+        o = o || {};
+        const debut = o.debut, fin = o.fin, quarts = [];
+        if (!debut || !fin || fin < debut) return JSON.stringify({ ok: false, erreur: "Choisissez la période de l'horaire." });
+        for (const x of o.quarts || []) {
+          const q = { jour: x.jour, debut: x.debut || "", fin: x.fin || "", code: String(x.code || "").trim().toUpperCase(), matricule: String(x.matricule || "").trim(), ts: !!x.ts, places: x.ts ? Math.max(1, Math.min(20, +x.places || 1)) : 1 };
+          if (x.cat != null && x.cat !== "") q.cat = +x.cat;
+          if (x.auto) { q.auto = true; if (x.doute) q.doute = true; }
+          if (!q.jour) return JSON.stringify({ ok: false, erreur: "Chaque quart doit avoir une date." });
+          if (q.jour < debut || q.jour > fin) return JSON.stringify({ ok: false, erreur: `Le quart du ${q.jour} est hors de la période.` });
+          if (!/^[A-Z]{1,3}$/.test(q.code)) return JSON.stringify({ ok: false, erreur: `Code invalide pour le quart du ${q.jour}.` });
+          if (q.matricule && !/^[A-Za-z0-9-]{1,12}$/.test(q.matricule)) return JSON.stringify({ ok: false, erreur: `Matricule invalide pour le quart du ${q.jour}.` });
+          if (!q.ts && !q.matricule) return JSON.stringify({ ok: false, erreur: `Le quart du ${q.jour} n'a ni matricule ni TS : ajoutez le matricule de l'agent ou cochez TS.` });
+          quarts.push(q);
+        }
+        if (!quarts.length) return JSON.stringify({ ok: false, erreur: "Ajoutez au moins un quart." });
+        if (o.beta) {
+          if (!estAdmin()) return JSON.stringify({ ok: false, erreur: "Réservé à l'administrateur." });
+          await betaAssigner(quarts, debut, fin, (o.categories || []).map((c, i) => ({ nom: String(c.nom || "").trim() || `Catégorie ${i + 1}`, coul: c.coul })), (o.effectifs || []).filter((e) => e.jour >= debut && e.jour <= fin));
+          return JSON.stringify({ ok: true, beta: true });
+        }
+        const { error } = await sb.rpc("horaire_poste_publier", { p_debut: debut, p_fin: fin, p_titre: String(o.titre || ""), p_quarts: quarts.map(({ auto, doute, cat, ...q }) => q) });
+        if (error) return JSON.stringify({ ok: false, erreur: traduireErreur(error) });
+        hp.debut = debut; chargerPoste(true);
+        return JSON.stringify({ ok: true });
+      },
+      betaEtat: async () => {
+        if (!estAdmin()) return JSON.stringify({ etat: "non-offert" });
+        const p = hb.plan;
+        return JSON.stringify({ etat: "ok", plan: p ? { debut: p.debut, fin: p.fin, agents: p.agents.map((a) => ({ nom: a.nom, matricule: a.matricule, rotation: !!a.rotation, quarts: a.quarts.map((q) => ({ jour: q.jour, code: q.code, debut: q.debut || "", fin: q.fin || "" })) })), inconnus: p.inconnus.map(([m]) => m) } : null,
+          ts: hb.ts.map((q) => ({ jour: q.jour, debut: q.debut || "", fin: q.fin || "", places: q.places, inscrits: q.inscrits.length })) });
+      },
+      betaEffacer: async () => { hb.plan = null; hb.ts = []; hb.attribution = null; hb.onglet = "horaire"; sauverBeta(); return JSON.stringify({ ok: true }); },
       // Récap du mois (administrateur pour l'instant)
       recap: async (mois) => {
         if ($("#ecran-app").hidden) return JSON.stringify({ etat: "deconnecte" });
