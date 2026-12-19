@@ -1733,17 +1733,34 @@ Question : ${question}
           messages: nb("badge-messages"),
           attente: nb("badge-nav-admin"),
           prochain: phraseProchainQuart(),
+          // Écrans natifs de l'app (Accueil, Horaire) : qui est connecté, pour lire ses propres données
+          profil: etat.profil ? { uid: etat.profil.id, prenom: (etat.profil.nom_complet || "").split(" ")[0] || "", corps: etat.profil.corps_police || "", unite: etat.profil.unite || "", role: etat.profil.role || "", sq: (() => { try { return estSQ(); } catch { return false; } })() } : null,
           // barre native : l'app suit la barre du site (nouvelle barre à l'essai pour l'administrateur)
           onglets: nav2() ? [["accueil", "Accueil", "house", "house.fill"], ["horaire", "Horaire", "calendar", "calendar"], ["carte", "Carte", "map", "map.fill"], ["csr", "Lois", "book.closed", "book.closed.fill"], ["fonctions", "Plus", "ellipsis.circle", "ellipsis.circle.fill"]].map(([id, t, i, ip]) => ({ id, t, i, ip })) : null,
         });
       } catch { /* l'app n'écoute pas */ }
     });
   }
+  // Jeton de session remis à l'app iOS (écrans natifs) : seulement à l'app, jamais ailleurs
+  async function envoyerSessionNatif(s) {
+    if (!pontNatif) return;
+    try {
+      const session = s || (await sb.auth.getSession()).data.session;
+      pontNatif.postMessage({ session: session ? { jeton: session.access_token, expire: session.expires_at, uid: session.user && session.user.id } : null });
+    } catch { /* l'app n'écoute pas */ }
+  }
   if (pontNatif) {
+    sb.auth.onAuthStateChange((_e, s) => { envoyerSessionNatif(s); });
+    setInterval(() => envoyerSessionNatif(), 4 * 60000);
+    setTimeout(() => envoyerSessionNatif(), 1500);
     new MutationObserver(informerNatif).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "class"] });
     window.pmNatif = {
       aller: (v) => { if ($("#ecran-app").hidden) return; fermerMenu(); if (v === "recap") { afficherVue("accueil"); ouvrirRecap(); return; } const b = $(`.nav [data-vue='${v}']`); if (b) b.click(); else afficherVue(v); },
       menu: () => { if (!$("#ecran-app").hidden) ouvrirMenu(); },
+      // Depuis l'Horaire natif : ouvrir une journée (modifier, ajouter du TS…) ou l'horaire de l'année
+      jour: (iso) => { if ($("#ecran-app").hidden) return; afficherVue("horaire"); setTimeout(() => { try { ouvrirJour(iso); } catch (e) { console.warn(e); } }, 200); },
+      annee: () => { if ($("#ecran-app").hidden) return; afficherVue("horaire"); setTimeout(() => { const b = $("#hr-annee"); if (b) b.click(); }, 200); },
+      session: () => envoyerSessionNatif(),
       actualiser: () => location.reload(),
     };
     informerNatif();
