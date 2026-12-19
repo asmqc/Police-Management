@@ -1762,6 +1762,33 @@ Question : ${question}
       annee: () => { if ($("#ecran-app").hidden) return; afficherVue("horaire"); setTimeout(() => { const b = $("#hr-annee"); if (b) b.click(); }, 200); },
       session: () => envoyerSessionNatif(),
       actualiser: () => location.reload(),
+      // Écrans natifs Paie et Banques : mêmes calculs que le site (convention SQ), rendus en JSON
+      paie: async (k) => {
+        if ($("#ecran-app").hidden) return JSON.stringify({ etat: "deconnecte" });
+        if (!estSQ()) return JSON.stringify({ etat: "non-sq" });
+        await chargerPaie();
+        if (!etat.paie || !salaireSQ(etat.paie)) return JSON.stringify({ etat: "a-configurer" });
+        const p = calculPaie(+k || 0), r = retenuesPaie(p);
+        const nomQ = (c) => (c && QUARTS[c] ? QUARTS[c].nom : "");
+        return JSON.stringify({ etat: "ok", verse: p.verse, debut: p.debut, fin: p.fin, annuel: p.sal.annuel, base: p.base,
+          nuit: p.prNuit, soir: p.prSoir, fds: p.prFds, ts: p.tsVal, tsH: p.tsH, tsBanque: p.tsBanque, repasTS: p.indemRepas,
+          dispo: p.dispoVal, remplacement: p.remplVal, allocation: p.allocation, allocNom: p.allocNom || "", habit: p.habitVal, repasNuit: p.repasNuit,
+          retenueST: p.retenueST, rotation: p.rotation, brut: p.brut, autreRegime: p.autreRegime,
+          retenues: { federal: r.fed, quebec: r.qc, rrq: r.rrq + r.rrq2, ae: r.ae, rqap: r.rqap, autres: r.autres, total: r.total }, net: r.net,
+          jours: p.jours.map((j) => ({ iso: j.iso, quart: nomQ(j.code), prevu: nomQ(j.prevu), h: j.h || null, primes: j.primes || 0, ts: (j.ts || 0) + (j.tsp || 0), banque: (j.banque || 0) + (j.tspBanque || 0), perdu: j.perdu || 0, sansTraitement: j.sansTraitement || 0 })) });
+      },
+      banques: async () => {
+        if ($("#ecran-app").hidden) return JSON.stringify({ etat: "deconnecte" });
+        if (!estSQ()) return JSON.stringify({ etat: "non-sq" });
+        await chargerPaie();
+        if (!etat.paie || !etat.paie.date_entree) return JSON.stringify({ etat: "a-configurer" });
+        const x = banquesSQ(), base = x.type === "12" ? 12 : 9;
+        return JSON.stringify({ etat: "ok", type: x.type, base, fDebut: x.fDebut, fFin: x.fFin,
+          vac: { droit: x.vac.droit, report: x.vac.report, total: x.vac.total, pris: x.vac.pris, prevus: x.vac.prevus, solde: x.vac.solde, soldeFin: x.vac.soldeFin, officiel: !!x.vac.depart },
+          fer: { droit: x.fer.droit, special: x.fer.special, report: x.fer.report, total: x.fer.total, pris: x.fer.pris, prevus: x.fer.prevus, solde: x.fer.solde, soldeFin: x.fer.soldeFin, officiel: !!x.fer.depart },
+          mal: { jours: x.mal.jours, heures: x.mal.heures, avis: x.mal.avis.map((a) => ({ texte: a.texte, fort: !!a.fort })) },
+          tsb: x.tsb, cd: x.cd });
+      },
     };
     informerNatif();
   }
