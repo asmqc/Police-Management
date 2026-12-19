@@ -1885,6 +1885,38 @@ Question : ${question}
         }
         return JSON.stringify({ ok: true, reponse: data.reponse, restantes: data.restantes == null ? null : data.restantes });
       },
+      // Mon compte natif : listes du site (grades, corps, postes) et réglages de la paie
+      choixProfil: async () => {
+        const opts = (sel) => [...$(sel).querySelectorAll("option")].map((o) => o.value || o.textContent).filter(Boolean);
+        return JSON.stringify({ grades: opts("#mc-grade"), corps: opts("#mc-corps"), corpsFige: !!(etat.profil && etat.profil.statut === "approuve" && !estAdmin()), autre: AUTRE });
+      },
+      postes: async (corps) => {
+        const c = $("#mc-corps"), avant = c.value;
+        c.value = corps; await majChampPoste("mc");
+        const l = [...$("#mc-poste").querySelectorAll("option")].filter((o) => o.value).map((o) => ({ valeur: o.value, nom: o.textContent, groupe: o.parentElement && o.parentElement.tagName === "OPTGROUP" ? o.parentElement.label : "" }));
+        c.value = avant;
+        return JSON.stringify({ postes: l });
+      },
+      paieConfig: async () => {
+        if (!estSQ()) return JSON.stringify({ etat: "non-sq" });
+        const p = await chargerPaie(true).catch(() => null);
+        return JSON.stringify({ etat: "ok", date_entree: (p && p.date_entree) || "", emploi: (p && p.emploi) || "", salaire_manuel: (p && p.salaire_manuel) || null,
+          rempl_emploi: (p && p.rempl_emploi) || "", rempl_debut: (p && p.rempl_debut) || "", rempl_fin: (p && p.rempl_fin) || "",
+          emplois: Object.entries(EMPLOIS_SQ).map(([k, v]) => ({ cle: k, nom: v.nom })) });
+      },
+      paieConfigSauver: async (f) => {
+        f = f || {};
+        const x = { date_entree: f.date_entree || null, emploi: f.emploi || null, salaire_manuel: (() => { const m = parseFloat(String(f.salaire_manuel || "").replace(/\s/g, "").replace(",", ".")); return m >= 20000 && m <= 400000 ? m : null; })(),
+          rempl_emploi: f.rempl_emploi || null, rempl_debut: f.rempl_emploi ? (f.rempl_debut || null) : null, rempl_fin: f.rempl_emploi ? (f.rempl_fin || null) : null };
+        if (!x.date_entree || !x.emploi) return JSON.stringify({ ok: false, erreur: "Indiquez votre date d'entrée et votre emploi" });
+        if (x.date_entree > aujourdhuiISO()) return JSON.stringify({ ok: false, erreur: "La date d'entrée ne peut pas être dans le futur" });
+        if (x.rempl_emploi && !x.rempl_debut) return JSON.stringify({ ok: false, erreur: "Indiquez la date de début de la désignation" });
+        if (x.rempl_fin && x.rempl_debut && x.rempl_fin < x.rempl_debut) return JSON.stringify({ ok: false, erreur: "La date de fin doit suivre la date de début" });
+        const { error } = await sb.from("paie_sq").upsert({ user_id: etat.profil.id, ...x, maj_le: new Date().toISOString() });
+        if (error) return JSON.stringify({ ok: false, erreur: traduireErreur(error) });
+        etat.paie = { ...(etat.paie || {}), ...x };
+        return JSON.stringify({ ok: true });
+      },
       // Récap du mois (administrateur pour l'instant)
       recap: async (mois) => {
         if ($("#ecran-app").hidden) return JSON.stringify({ etat: "deconnecte" });
