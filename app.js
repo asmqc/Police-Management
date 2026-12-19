@@ -223,6 +223,7 @@
   /* ---------------- Utilitaires d'interface ---------------- */
   let toastMinuteur;
   function toast(msg) {
+    if (Array.isArray(etat.capteToast)) etat.capteToast.push(String(msg)); // écran natif : message rendu à l'app
     const t = $("#toast");
     t.textContent = msg;
     t.hidden = false;
@@ -1812,6 +1813,56 @@ Question : ${question}
         stats.a = +a; stats.m = +m;
         const pre = `${a}-${String(+m + 1).padStart(2, "0")}`;
         rapportDepenses(dep.items.filter((d) => d.iso.startsWith(pre)).sort((x, y) => x.iso.localeCompare(y.iso)), calculerDepenses());
+      },
+      // Modifier une journée de l'horaire depuis l'écran natif : mêmes règles et même enregistrement que la fiche du site
+      jourInfo: async (iso) => {
+        if ($("#ecran-app").hidden) return JSON.stringify({ etat: "deconnecte" });
+        if (!hr.chargé) { const { data, error } = await sb.from("horaires").select("config, exceptions, conjoint").eq("user_id", etat.profil.id).maybeSingle(); if (error) return JSON.stringify({ etat: "erreur", erreur: traduireErreur(error) }); chargerDonneesHoraire(data); }
+        hr.vue = null; hr.cible = "moi";
+        const q = quartDu(iso, hr), ex = (hr.exceptions || {})[iso] || {};
+        const h = (c) => heuresJour(c, iso, hr);
+        return JSON.stringify({ etat: "ok", iso, sq: estSQ(), code: q.code || "", prevu: q.prevu || "", note: q.note || "", exception: !!q.exception, ex,
+          quarts: Object.entries(QUARTS).map(([k, v]) => ({ code: k, nom: v.nom, heures: h(k) || null })),
+          motifs: Object.fromEntries(Object.entries(MOTIFS).map(([t, l]) => [t, l.map(([k, n, aide]) => ({ cle: k, nom: n, aide, duree: (DUREES_MOTIF[`${t}:${k}`] || [0])[0] }))])),
+          rappels: Object.entries(RAPPELS_TS).map(([k, v]) => ({ cle: k, nom: v.nom, aide: v.aide })) });
+      },
+      jourAppliquer: async (iso, c) => {
+        if ($("#ecran-app").hidden) return JSON.stringify({ ok: false, erreur: "Session expirée. Rouvrez l'app." });
+        hr.vue = null; hr.cible = "moi";
+        ouvrirJour(iso);
+        const coche = (sel, v) => { const el = $(sel); if (el && el.checked !== !!v) { el.checked = !!v; el.dispatchEvent(new Event("change")); } };
+        const val = (sel, v) => { const el = $(sel); if (el) { el.value = v == null ? "" : String(v); el.dispatchEvent(new Event("input")); } };
+        $$("#hr-jour-choix button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.q === c.type)));
+        majChampsJour();
+        if (c.motif && $("#hr-jour-motif")) { val("#hr-jour-motif", c.motif); $("#hr-jour-motif").dispatchEvent(new Event("change")); majChampsJour(); }
+        coche("#hr-periode", c.periode !== false);
+        val("#hr-jour-note", c.note || "");
+        val("#hr-jour-debut", c.debut || ""); val("#hr-jour-fin", c.fin || "");
+        for (const [p, d] of [["tspa", c.tsAvant], ["tsp", c.tsApres]]) {
+          coche(`#hr-${p}-actif`, !!d);
+          if (d) { val(`#hr-${p}-debut`, d.debut); val(`#hr-${p}-fin`, d.fin); val(`#hr-${p}-maj`, d.maj === 2 ? "2" : "1.5"); val(`#hr-${p}-pris`, d.pris === "banque" ? "banque" : "paie"); val(`#hr-${p}-rappel`, d.rappel || ""); }
+        }
+        if (c.type === "X") { val("#hr-jour-maj", c.maj === 2 ? "2" : "1.5"); val("#hr-jour-pris", c.pris === "banque" ? "banque" : "paie"); val("#hr-jour-rappel", c.rappel || ""); }
+        coche("#hr-repasnp", !!c.repasNP); coche("#hr-gaind", !!c.gainD);
+        coche("#hr-dispo-actif", !!c.dispo);
+        if (c.dispo) { val("#hr-dispo-type", c.dispo.type || "domicile"); val("#hr-dispo-h", c.dispo.h || ""); }
+        majChampsJour();
+        // « Comme agent ou sergent » : on garde le choix par défaut (mon emploi) quand la question est posée
+        ["tsp", "tspa", "jour"].forEach((q) => { const el = $(`#hr-${q}-comme`); if (el && !el.hidden && !el.value) el.value = "agent"; });
+        etat.capteToast = [];
+        try { await enregistrerJour(); } finally { /* rien */ }
+        const msgs = etat.capteToast; etat.capteToast = null;
+        const ok = $("#hr-voile").hidden;
+        $("#hr-voile").hidden = true;
+        return JSON.stringify({ ok, message: msgs[msgs.length - 1] || "", erreur: ok ? "" : (msgs[msgs.length - 1] || "Enregistrement impossible.") });
+      },
+      jourRetirer: async (iso) => {
+        hr.vue = null; hr.cible = "moi";
+        const avant = (hr.exceptions || {})[iso];
+        if (!avant) return JSON.stringify({ ok: true });
+        delete hr.exceptions[iso];
+        try { await sauverHoraire(); rendreHoraire(); return JSON.stringify({ ok: true }); }
+        catch (e) { hr.exceptions[iso] = avant; return JSON.stringify({ ok: false, erreur: traduireErreur(e) }); }
       },
       // Récap du mois (administrateur pour l'instant)
       recap: async (mois) => {
@@ -7865,7 +7916,7 @@ Format :
   const fermerJour = () => ($("#hr-voile").hidden = true);
   $("#hr-jour-fermer").addEventListener("click", fermerJour);
   $("#hr-voile").addEventListener("click", (e) => { if (e.target.id === "hr-voile") fermerJour(); });
-  $("#hr-jour-ok").addEventListener("click", async () => {
+  async function enregistrerJour() {
     const iso = hr.jourChoisi, cible = cibleEdition();
     cible.exceptions = cible.exceptions || {};
     const type = typeChoisi();
@@ -7908,7 +7959,8 @@ Format :
     if (cible === hr && cible.exceptions[iso]) marquerTsAVenir(iso, cible.exceptions[iso]);
     try { await sauverHoraire(); fermerJour(); rendreHoraire(); rendreTsAConfirmer(); toast(nbJours > 1 ? `${nbJours - sautes} journées inscrites à l'horaire${sautes ? ` · ${sautes} journée${sautes > 1 ? "s" : ""} déjà modifiée${sautes > 1 ? "s" : ""} laissée${sautes > 1 ? "s" : ""} telle${sautes > 1 ? "s" : ""} quelle${sautes > 1 ? "s" : ""}` : ""}` : `${QUARTS[type] ? QUARTS[type].nom : "Journée"} ajouté au ${dateCourte(iso)}`); }
     catch (e) { cible.exceptions = sauvegarde; toast(traduireErreur(e)); }
-  });
+  }
+  $("#hr-jour-ok").addEventListener("click", () => enregistrerJour());
   $("#hr-jour-retirer").addEventListener("click", async () => {
     const iso = hr.jourChoisi, cible = cibleEdition(), avant = cible.exceptions[iso];
     delete cible.exceptions[iso];
