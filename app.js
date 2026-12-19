@@ -1762,6 +1762,40 @@ Question : ${question}
       annee: () => { if ($("#ecran-app").hidden) return; afficherVue("horaire"); setTimeout(() => { const b = $("#hr-annee"); if (b) b.click(); }, 200); },
       session: () => envoyerSessionNatif(),
       actualiser: () => location.reload(),
+      // Connexion native (écran SwiftUI, Face ID) : même connexion que le formulaire du site, sur l'appareil
+      connecter: async (courriel, mdp) => {
+        try {
+          const { error } = await sb.auth.signInWithPassword({ email: String(courriel || "").trim().toLowerCase(), password: String(mdp || "") });
+          if (error) return JSON.stringify({ ok: false, erreur: traduireErreur(error), nonConfirme: /Email not confirmed/i.test(error.message || "") });
+          return JSON.stringify({ ok: true });
+        } catch (e) { return JSON.stringify({ ok: false, erreur: "Connexion impossible pour le moment. Vérifiez le réseau." }); }
+      },
+      // Récap du mois (administrateur pour l'instant)
+      recap: async (mois) => {
+        if ($("#ecran-app").hidden) return JSON.stringify({ etat: "deconnecte" });
+        if (!recapOffert()) return JSON.stringify({ etat: "non-offert" });
+        if (estSQ()) await chargerPaie();
+        const m = /^\d{4}-\d{2}$/.test(String(mois || "")) ? mois : moisPrecedent();
+        return JSON.stringify({ etat: "ok", ...calculerRecap(m) });
+      },
+      // Feuille de poste : photo ou PDF (déchiffrés par le site) et version web en HTML simple
+      feuille: async () => {
+        if ($("#ecran-app").hidden) return JSON.stringify({ etat: "deconnecte" });
+        if (!etat.profil.unite) return JSON.stringify({ etat: "sans-unite" });
+        const { data, error } = await sb.rpc("feuille_poste_v2");
+        if (error) return JSON.stringify({ etat: "erreur", erreur: traduireErreur(error) });
+        const f = (data && data[0]) || null;
+        if (!f) return JSON.stringify({ etat: "vide" });
+        const r = { etat: "ok", unite: f.unite || etat.profil.unite, type: f.type || "", ajoute_le: f.ajoute_le || null, ajoute_par: f.ajoute_par_nom || "" };
+        if (FEUILLE_WEB_ACTIVE && f.donnees) { r.web = htmlFeuilleWeb(filtrerAffichage(f.donnees)); r.web_le = f.donnees_le || null; r.web_par = f.donnees_par_nom || ""; }
+        if (f.chemin) {
+          try {
+            const blob = await blobFeuille(f.chemin);
+            r.fichier = await new Promise((ok, ko) => { const lr = new FileReader(); lr.onload = () => ok(String(lr.result).split(",")[1] || ""); lr.onerror = ko; lr.readAsDataURL(blob); });
+          } catch (e) { r.erreurFichier = String((e && e.message) || e); }
+        }
+        return JSON.stringify(r);
+      },
       // Écrans natifs Paie et Banques : mêmes calculs que le site (convention SQ), rendus en JSON
       paie: async (k) => {
         if ($("#ecran-app").hidden) return JSON.stringify({ etat: "deconnecte" });
