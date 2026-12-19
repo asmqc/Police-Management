@@ -1917,6 +1917,15 @@ Question : ${question}
         etat.paie = { ...(etat.paie || {}), ...x };
         return JSON.stringify({ ok: true });
       },
+      // Constat lu sur une photo par l'iPhone (Vision) : mêmes règles d'analyse que le site; libellé de l'infraction
+      analyserConstat: async (lignes) => {
+        await remplirArticlesCsr().catch(() => {});
+        let codesMuni = null;
+        try { const idx = await charger("municipalites.json"); codesMuni = new Map(idx.municipalites.map((m) => [m[1], m[0]])); } catch { /* facultatif */ }
+        const r = analyserConstat(Array.isArray(lignes) ? lignes : [], articlesCsr, codesMuni);
+        return JSON.stringify({ numero: r.numero || "", numeroIncertain: !!r.numeroIncertain, article: r.article || "", articleIncertain: !!r.articleIncertain, codification: r.codification || "", lieu: r.lieu || "" });
+      },
+      libelleInfraction: async (article) => { await remplirArticlesCsr().catch(() => {}); return JSON.stringify({ libelle: await libelleInfraction(article) }); },
       // Récap du mois (administrateur pour l'instant)
       recap: async (mois) => {
         if ($("#ecran-app").hidden) return JSON.stringify({ etat: "deconnecte" });
