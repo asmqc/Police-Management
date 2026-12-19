@@ -1887,7 +1887,7 @@ Question : ${question}
       },
       // Mon compte natif : listes du site (grades, corps, postes) et réglages de la paie
       choixProfil: async () => {
-        const opts = (sel) => [...$(sel).querySelectorAll("option")].map((o) => o.value || o.textContent).filter(Boolean);
+        const opts = (sel) => [...$(sel).querySelectorAll("option")].map((o) => o.value).filter(Boolean);
         return JSON.stringify({ grades: opts("#mc-grade"), corps: opts("#mc-corps"), corpsFige: !!(etat.profil && etat.profil.statut === "approuve" && !estAdmin()), autre: AUTRE });
       },
       postes: async (corps) => {
