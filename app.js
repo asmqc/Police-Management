@@ -1791,6 +1791,38 @@ Question : ${question}
           titre: x.p.titre || x.p.travaux || "Entrave", lieu: [x.p.lieu, x.p.municipalite, x.p.direction].filter(Boolean).map(texte511).join(" · "),
           lon: x.pt ? x.pt[0] : null, lat: x.pt ? x.pt[1] : null })) });
       },
+      // Temps supplémentaire du mois (m : 0 à 11), mêmes calculs que Statistiques › TS
+      ts: async (a, m) => {
+        if ($("#ecran-app").hidden) return JSON.stringify({ etat: "deconnecte" });
+        if (estSQ()) await chargerPaie();
+        const { lignes, tot, sq } = lignesTSValorisees(+a, +m);
+        return JSON.stringify({ etat: "ok", sq, tot, lignes: lignes.map((l) => ({ iso: l.iso, h: l.h || null, d: l.d, eqH: l.e.h, eq: l.e.eq, maj: l.maj || 1.5, repasH: l.e.repasH || 0,
+          minimum: !!l.e.minimum, banque: l.pris === "banque", valeur: l.valeur, note: l.note || "", arts: l.arts })) });
+      },
+      tsPdf: (a, m) => { if ($("#ecran-app").hidden) return; stats.a = +a; stats.m = +m; rapportTS(); },
+      // Heures travaillées : mois et année
+      heures: async (a) => {
+        if ($("#ecran-app").hidden) return JSON.stringify({ etat: "deconnecte" });
+        if (estSQ()) await chargerPaie();
+        const src = affichee(), mois = [];
+        for (let m = 0; m < 12; m++) { const r = calculerMois(+a, m, src); mois.push({ heures: r.heures, travailles: r.travailles, ts: r.ts, jours: r.jours }); }
+        return JSON.stringify({ etat: "ok", mois });
+      },
+      // Retraite (RRMSQ) : mêmes formules; date de naissance et départ gardés sur l'appareil
+      retraite: async (o) => {
+        if ($("#ecran-app").hidden) return JSON.stringify({ etat: "deconnecte" });
+        if (!estSQ()) return JSON.stringify({ etat: "non-sq" });
+        await chargerPaie();
+        lireRet();
+        if (o && typeof o === "object") { for (const k of ["naissance", "depart", "ajust", "salaire"]) if (k in o) ret[k] = o[k]; sauverRet(); }
+        const paie = etat.paie;
+        if (!paie || !paie.date_entree) return JSON.stringify({ etat: "a-configurer" });
+        const sal = salaireSQ(paie), salaire = +ret.salaire || (sal ? sal.annuel : 0), naiss = ret.naissance || "";
+        const base = { etat: "ok", naissance: naiss, depart: ret.depart || "", ajust: +ret.ajust || 0, salaire, entree: paie.date_entree };
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(naiss) || !(salaire > 0)) return JSON.stringify(base);
+        const r = estimerRetraite(paie.date_entree, naiss, salaire, +ret.ajust || 0, ret.depart && /^\d{4}-\d{2}-\d{2}$/.test(ret.depart) ? ret.depart : null);
+        return JSON.stringify({ ...base, r, ageD: ansEntre(naiss, r.D), ageSans: ansEntre(naiss, r.sansRed) });
+      },
       banques: async () => {
         if ($("#ecran-app").hidden) return JSON.stringify({ etat: "deconnecte" });
         if (!estSQ()) return JSON.stringify({ etat: "non-sq" });
