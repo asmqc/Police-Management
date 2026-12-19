@@ -1727,6 +1727,7 @@ Question : ${question}
           onglet: (() => { try { return ongletCourant(); } catch { return etat.vue || "accueil"; } })(),
           titre: (() => { try { const o = ongletCourant(); return o === "paie" ? (etat.vue === "convention" ? "Contrat de travail" : "Ma paie") : o === "fonctions" ? (etat.vue === "fonctions" ? "Fonctionnalités" : etat.vue === "groupes" ? "Calendriers de groupe" : etat.vue === "idees" ? "Idées" : etat.vue === "forum" ? "Forum" : etat.vue === "feuille" ? "Feuille de poste" : null) : null; } catch { return null; } })(),
           connecte: !$("#ecran-app").hidden,
+          ecranConnexion: !$("#ecran-auth").hidden && !$("#form-connexion").hidden,
           modal: !!document.querySelector(".voile:not([hidden]), .avert:not([hidden])"),
           plein: document.body.classList.contains("carte-plein"),
           admin: !!(etat.profil && etat.profil.role === "admin"),
