@@ -7930,7 +7930,7 @@ Format :
     const acc = `rgb(${th.haut.join(",")})`, accVif = `rgb(${th.accent.join(",")})`;
     const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Horaire ${annee}</title><style>
       @font-face{font-family:O;src:url(${base}/assets/polices/pdf/Overpass-Regular.ttf)}@font-face{font-family:O;font-weight:600;src:url(${base}/assets/polices/pdf/Overpass-SemiBold.ttf)}@font-face{font-family:O;font-weight:800;src:url(${base}/assets/polices/pdf/Overpass-ExtraBold.ttf)}
-      @page{size:letter landscape;margin:9mm}
+      @page{size:legal landscape;margin:9mm}
       *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
       body{margin:0;padding:28px 30px;font:12.5px/1.4 O,system-ui,Segoe UI,Roboto,Arial,sans-serif;color:#0F1B33;background:#fff}
       .bande{position:relative;height:46px;border-radius:10px;overflow:hidden;margin-bottom:16px}.bande svg{position:absolute;inset:0}
@@ -7972,12 +7972,13 @@ Format :
       .d-date{font-weight:800;white-space:nowrap}.d-quoi small{display:block;color:#7A859C;font-size:10px}.d-val{font-weight:700;color:#3A4660;font-variant-numeric:tabular-nums;white-space:nowrap}
       .det-vide{color:#7A859C;font-size:11.5px}
       .pied{margin:16px 0 0;font-size:9.5px;color:#8A94A8}
-      @media print{body{padding:0}.imprimer{display:none}.bande{height:30px;margin-bottom:8px;border-radius:6px}.bande span{font-size:11px}.tete h1{font-size:24px}.stats{margin-top:8px}.stat{padding:2px 12px 8px}.stat b{font-size:20px}
+      @media print{body{padding:0}.imprimer{display:none}body.trop .details{max-height:490px;overflow:hidden;position:relative}body.trop .details::after{content:"Liste complète à l’écran";position:absolute;left:0;right:0;bottom:0;padding:14px 0 2px;font-size:8px;font-weight:700;color:#7A859C;background:linear-gradient(transparent,#fff 45%)}.bande{height:30px;margin-bottom:8px;border-radius:6px}.bande span{font-size:11px}.tete h1{font-size:24px}.stats{margin-top:8px}.stat{padding:2px 12px 8px}.stat b{font-size:20px}
         .corps{grid-template-columns:minmax(0,1fr) 200px;gap:14px;margin-top:10px}.mois{grid-template-columns:repeat(4,1fr);gap:10px 14px}
         .g i{height:18px}.g i.js{height:11px;font-size:7.5px}.g i.j b{font-size:9px}.g i.j span{font-size:6px;margin-top:1px}h2{font-size:10px}.mres span{font-size:7.5px}.mres{gap:4px}
         section header{padding-bottom:3px;margin-bottom:4px}.leg{margin-top:8px;padding-top:6px;font-size:9.5px}
         .det{font-size:9px;padding:2px 0 2px 6px;grid-template-columns:minmax(46px,auto) 1fr auto;gap:5px}.d-quoi small{font-size:8px}.details h3{margin:5px 0 2px;font-size:7.5px}.det-total{padding:4px 8px;font-size:9.5px}.det-total b{font-size:12px}.pied{margin-top:8px;font-size:8px}}
-      </style></head><body>
+      </style>
+      </head><body class="${(panneau.match(/class="det[ "]/g) || []).length > 22 ? "trop" : ""}">
       <div class="bande">${bandeauTheme(th, annee + th.cle)}<span>${esc(th.voeu)}</span></div>
       <header class="tete"><div><h1>Horaire ${annee}</h1><p>${qui}</p></div><div class="marque">POLICE<b>MANAGEMENT</b></div></header>
       <div class="stats">${cartes}</div>
