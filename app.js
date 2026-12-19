@@ -1864,6 +1864,27 @@ Question : ${question}
         try { await sauverHoraire(); rendreHoraire(); return JSON.stringify({ ok: true }); }
         catch (e) { hr.exceptions[iso] = avant; return JSON.stringify({ ok: false, erreur: traduireErreur(e) }); }
       },
+      // Contrat de travail : recherche de clauses (mot pour mot) et réponse de Claude, comme l'écran du site
+      convention: async (question, precedente) => {
+        if ($("#ecran-app").hidden) return JSON.stringify({ etat: "deconnecte" });
+        const q = String(question || "").trim().slice(0, 500);
+        if (!q) return JSON.stringify({ etat: "vide" });
+        const suivi = precedente && (motsIA(q).length <= 2 || /^\s*(et|pis|puis|pour)\b/.test(normIA(q)));
+        const { data, error } = await sb.rpc("convention_recherche", { p_q: suivi ? precedente + " " + q : q, p_n: 10 });
+        if (error) return JSON.stringify({ etat: "erreur", erreur: traduireErreur(error) });
+        const extraits = data || [], ia = repondreIA(q, extraits, suivi ? precedente : null);
+        return JSON.stringify({ etat: "ok", reponse: texteReponseIA(ia), citations: ia.citations.map((c) => ({ nom: nomCitation(c), texte: (c.intro ? c.intro + " " : "") + c.texte })),
+          extraits: extraits.map((e) => ({ nom: nomClause(e), titre: e.titre || "", texte: e.texte || "" })), titre: ($("#cv-titre") && $("#cv-titre").textContent) || "" });
+      },
+      conventionClaude: async (question, historique) => {
+        const { data, error } = await sb.functions.invoke("ia-convention", { body: { question: String(question || "").slice(0, 500), historique: Array.isArray(historique) ? historique.slice(-6) : [] } });
+        if (error || !data || data.erreur) {
+          let j = data || null;
+          try { if (error && error.context) j = await error.context.json(); } catch { /* message par défaut */ }
+          return JSON.stringify({ ok: false, erreur: (j && j.erreur) || "Claude n'a pas pu répondre. Réessayez plus tard." });
+        }
+        return JSON.stringify({ ok: true, reponse: data.reponse, restantes: data.restantes == null ? null : data.restantes });
+      },
       // Récap du mois (administrateur pour l'instant)
       recap: async (mois) => {
         if ($("#ecran-app").hidden) return JSON.stringify({ etat: "deconnecte" });
