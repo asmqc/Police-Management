@@ -1771,6 +1771,7 @@ Question : ${question}
           return JSON.stringify({ ok: true });
         } catch (e) { return JSON.stringify({ ok: false, erreur: "Connexion impossible pour le moment. Vérifiez le réseau." }); }
       },
+      actualiserProfil: async () => { try { etat.profil = await chargerProfil(); majBarreCompte(); informerNatif(); } catch { /* sans gravité */ } },
       deconnecter: async () => { try { await sb.auth.signOut(); } catch { /* déjà déconnecté */ } return JSON.stringify({ ok: true }); },
       invitation: async () => { const { data, error } = await sb.rpc("mon_invitation"); return JSON.stringify(error ? { ok: false, erreur: traduireErreur(error) } : { ok: true, url: `https://policemanagement.ca/?invitation=${data}` }); },
       // Récap du mois (administrateur pour l'instant)
